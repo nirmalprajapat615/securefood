@@ -1,0 +1,3201 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Pindwara aur Jhadoli ka sabse fast food delivery service">
+    <meta name="theme-color" content="#ff6b6b">
+    <title>Khaana Express - Food Delivery</title>
+    <link rel="manifest" href="manifest.json">
+    
+    <!-- Load Config and Utils -->
+    <script src="config.js"></script>
+    <script src="utils.js"></script>
+    
+    <!-- Razorpay Payment Gateway -->
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #ff6b6b;
+            --secondary: #4ecdc4;
+            --success: #00b894;
+            --danger: #d63031;
+            --dark: #2d3436;
+            --light: #f8f9fa;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: var(--light);
+            color: var(--dark);
+        }
+
+        /* Loading Screen */
+        .loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            transition: opacity 0.5s;
+        }
+
+        .loading-screen.hide {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .loading-logo {
+            font-size: 80px;
+            animation: bounce 1s infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid rgba(255,255,255,0.3);
+            border-top: 5px solid white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-top: 20px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            color: white;
+            margin-top: 20px;
+            font-size: 18px;
+        }
+
+        /* PWA Install Prompt */
+        .install-prompt {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            padding: 15px 20px;
+            border-radius: 12px;
+            box-shadow: 0 5px 25px rgba(0,0,0,0.2);
+            display: none;
+            align-items: center;
+            gap: 15px;
+            z-index: 9999;
+            max-width: 90%;
+        }
+
+        .install-prompt.show {
+            display: flex;
+        }
+
+        .install-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        /* Location Popup */
+        .location-popup {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9998;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+
+        .location-popup.show {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .location-content {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+        }
+
+        .location-icon {
+            font-size: 80px;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            padding: 14px 30px;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: all 0.3s;
+            margin: 5px;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--primary);
+            border: 2px solid var(--primary);
+        }
+
+        /* Header */
+        header {
+            background: white;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 5%;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        .nav-right {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .cart-icon {
+            position: relative;
+            cursor: pointer;
+            font-size: 24px;
+        }
+
+        .cart-count {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            background: var(--danger);
+            color: white;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        .user-btn {
+            background: var(--primary);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        /* Location Bar */
+        .location-bar {
+            background: linear-gradient(135deg, var(--primary), #ff8787);
+            color: white;
+            padding: 12px 5%;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+        }
+
+        /* Hero */
+        .hero {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            padding: 40px 5% 30px;
+            text-align: center;
+        }
+
+        .hero h1 {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .search-container {
+            max-width: 600px;
+            margin: 20px auto 0;
+            position: relative;
+        }
+
+        .search-bar {
+            width: 100%;
+            padding: 15px 50px 15px 20px;
+            border: none;
+            border-radius: 30px;
+            font-size: 16px;
+        }
+
+        .search-btn {
+            position: absolute;
+            right: 5px;
+            top: 5px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 25px;
+            cursor: pointer;
+        }
+
+        /* Categories */
+        .categories {
+            padding: 30px 5%;
+        }
+
+        .section-title {
+            font-size: 24px;
+            margin-bottom: 20px;
+        }
+
+        .category-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .category-card {
+            background: white;
+            padding: 20px 15px;
+            border-radius: 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+
+        .category-card.active {
+            background: var(--primary);
+            color: white;
+        }
+
+        .category-icon {
+            font-size: 36px;
+            margin-bottom: 8px;
+        }
+
+        /* Filter Bar */
+        .filter-bar {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+            overflow-x: auto;
+            padding-bottom: 10px;
+        }
+
+        .filter-btn {
+            padding: 10px 18px;
+            border: 2px solid var(--primary);
+            background: white;
+            color: var(--primary);
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .filter-btn.active {
+            background: var(--primary);
+            color: white;
+        }
+
+        /* Food Grid */
+        .food-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+        }
+
+        .food-card {
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.08);
+            transition: all 0.3s;
+        }
+
+        .food-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+        }
+
+        .food-image {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+        }
+
+        .food-info {
+            padding: 15px;
+        }
+
+        .food-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+
+        .food-name {
+            font-size: 17px;
+            font-weight: 600;
+        }
+
+        .food-veg-indicator {
+            width: 16px;
+            height: 16px;
+            border: 2px solid;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .food-veg-indicator.veg {
+            border-color: var(--success);
+        }
+
+        .food-veg-indicator.non-veg {
+            border-color: var(--danger);
+        }
+
+        .food-veg-indicator::after {
+            content: '';
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+        }
+
+        .food-veg-indicator.veg::after {
+            background: var(--success);
+        }
+
+        .food-veg-indicator.non-veg::after {
+            background: var(--danger);
+        }
+
+        .food-restaurant {
+            color: #666;
+            font-size: 13px;
+            margin-bottom: 8px;
+        }
+
+        .food-description {
+            color: #888;
+            font-size: 13px;
+            margin-bottom: 12px;
+        }
+
+        .food-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .food-price {
+            font-size: 20px;
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        .add-to-cart-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .quantity-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .quantity-btn {
+            width: 30px;
+            height: 30px;
+            border: none;
+            background: var(--primary);
+            color: white;
+            border-radius: 50%;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        /* Cart Sidebar */
+        .cart-sidebar {
+            position: fixed;
+            right: -100%;
+            top: 0;
+            width: 100%;
+            max-width: 400px;
+            height: 100%;
+            background: white;
+            box-shadow: -5px 0 20px rgba(0,0,0,0.2);
+            transition: right 0.3s;
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .cart-sidebar.open {
+            right: 0;
+        }
+
+        .cart-header {
+            padding: 20px;
+            background: var(--primary);
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .close-cart {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 28px;
+            cursor: pointer;
+        }
+
+        .cart-items {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .cart-item {
+            display: flex;
+            gap: 15px;
+            padding: 15px 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        .cart-item-image {
+            width: 70px;
+            height: 70px;
+            object-fit: cover;
+            border-radius: 10px;
+        }
+
+        .cart-item-details {
+            flex: 1;
+        }
+
+        .cart-footer {
+            padding: 20px;
+            border-top: 2px solid #eee;
+        }
+
+        .cart-total {
+            display: flex;
+            justify-content: space-between;
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+
+        .checkout-btn {
+            width: 100%;
+            padding: 16px;
+            background: var(--success);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .empty-cart {
+            text-align: center;
+            padding: 60px 20px;
+            color: #888;
+        }
+
+        .empty-cart-icon {
+            font-size: 80px;
+            margin-bottom: 20px;
+        }
+
+        /* Modal */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 3000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+
+        .modal.show {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .close-modal {
+            background: none;
+            border: none;
+            font-size: 28px;
+            cursor: pointer;
+            color: #888;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 16px;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .auth-info {
+            background: #f0f8ff;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-size: 14px;
+            color: #0066cc;
+        }
+
+        .resend-otp {
+            text-align: center;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+
+        .resend-link {
+            color: var(--primary);
+            cursor: pointer;
+            text-decoration: underline;
+        }
+
+        .resend-link.disabled {
+            color: #ccc;
+            cursor: not-allowed;
+            text-decoration: none;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top: 2px solid white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: var(--dark);
+            color: white;
+            padding: 16px 24px;
+            border-radius: 12px;
+            transition: transform 0.3s;
+            z-index: 4000;
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .toast.success { background: var(--success); }
+        .toast.error { background: var(--danger); }
+
+        /* Location Modal */
+        .location-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 10000;
+            justify-content: center;
+            align-items: center;
+            animation: fadeIn 0.3s;
+        }
+
+        .location-modal.show {
+            display: flex;
+        }
+
+        .location-modal-content {
+            background: white;
+            border-radius: 20px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+            animation: slideUp 0.3s;
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateY(50px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .location-header {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            padding: 30px;
+            border-radius: 20px 20px 0 0;
+            text-align: center;
+        }
+
+        .location-header h2 {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .location-header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .location-options {
+            padding: 30px;
+        }
+
+        .location-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 18px 20px;
+            border: 2px solid var(--primary);
+            border-radius: 12px;
+            background: white;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 20px;
+        }
+
+        .location-btn:hover {
+            background: var(--primary);
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 107, 107, 0.3);
+        }
+
+        .location-btn.primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .location-btn.primary:hover {
+            background: #ee5a52;
+        }
+
+        .btn-icon {
+            font-size: 28px;
+        }
+
+        .btn-text {
+            text-align: left;
+            flex: 1;
+        }
+
+        .btn-text strong {
+            display: block;
+            font-size: 16px;
+            margin-bottom: 3px;
+        }
+
+        .btn-text small {
+            font-size: 13px;
+            opacity: 0.8;
+        }
+
+        .divider {
+            text-align: center;
+            margin: 25px 0;
+            position: relative;
+        }
+
+        .divider::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: #ddd;
+        }
+
+        .divider span {
+            background: white;
+            padding: 0 15px;
+            position: relative;
+            color: #888;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .search-location {
+            margin-bottom: 25px;
+        }
+
+        .location-input {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 16px;
+            margin-bottom: 10px;
+            transition: border-color 0.3s;
+        }
+
+        .location-input:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .search-location-btn {
+            width: 100%;
+            padding: 15px;
+            background: var(--secondary);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .search-location-btn:hover {
+            background: #45b8b0;
+            transform: translateY(-2px);
+        }
+
+        .popular-locations h3 {
+            font-size: 16px;
+            margin-bottom: 15px;
+            color: #666;
+        }
+
+        .location-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .location-chip {
+            padding: 10px 18px;
+            background: var(--light);
+            border: 2px solid #ddd;
+            border-radius: 25px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+            white-space: nowrap;
+        }
+
+        .location-chip:hover {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+            transform: translateY(-2px);
+        }
+
+        /* Location Bar */
+        .location-bar {
+            position: sticky;
+            top: 70px;
+            background: white;
+            padding: 12px 5%;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            z-index: 999;
+            animation: slideDown 0.3s;
+        }
+
+        @keyframes slideDown {
+            from {
+                transform: translateY(-100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .location-bar-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .location-icon {
+            font-size: 24px;
+        }
+
+        .location-text {
+            flex: 1;
+        }
+
+        .location-text small {
+            display: block;
+            font-size: 11px;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .location-text strong {
+            display: block;
+            font-size: 15px;
+            color: var(--dark);
+        }
+
+        .change-location-btn {
+            padding: 8px 20px;
+            background: transparent;
+            border: 2px solid var(--primary);
+            color: var(--primary);
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .change-location-btn:hover {
+            background: var(--primary);
+            color: white;
+        }
+
+        /* Footer */
+        footer {
+            background: var(--dark);
+            color: white;
+            padding: 40px 5%;
+            margin-top: 60px;
+        }
+
+        .footer-content {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 30px;
+        }
+
+        .footer-section h3 {
+            color: var(--primary);
+            margin-bottom: 15px;
+        }
+
+        .footer-section p {
+            color: #ccc;
+            margin-bottom: 8px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .food-grid {
+                grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            }
+            .cart-sidebar {
+                max-width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div class="loading-screen" id="loadingScreen">
+        <div class="loading-logo">🍔</div>
+        <div class="spinner"></div>
+        <div class="loading-text">Loading...</div>
+    </div>
+
+    <!-- Install Prompt -->
+    <div class="install-prompt" id="installPrompt">
+        <div>📱 App Install Karein</div>
+        <button class="install-btn" id="installBtn">Install</button>
+        <button class="close-modal" onclick="document.getElementById('installPrompt').classList.remove('show')">×</button>
+    </div>
+
+    <!-- Location Popup -->
+    <div class="location-popup" id="locationPopup">
+        <div class="location-content">
+            <div class="location-icon">📍</div>
+            <h2>Apna Location Share Karein</h2>
+            <p>Aapke paas ke restaurants aur fast delivery ke liye</p>
+            <button class="btn btn-primary" onclick="requestLocation()">Location Allow Karein</button>
+            <button class="btn btn-secondary" onclick="skipLocation()">Skip</button>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header>
+        <nav>
+            <div class="logo">🍔 Khaana Express</div>
+            <div class="nav-right">
+                <div class="cart-icon" onclick="toggleCart()">
+                    🛒
+                    <span class="cart-count" id="cartCount" style="display: none;">0</span>
+                </div>
+                <button class="user-btn" onclick="handleUserClick()" id="userBtn">Login</button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Location Bar -->
+    <div class="location-bar" onclick="changeLocation()">
+        <span>📍</span>
+        <span id="currentLocation">Location detect ho raha hai...</span>
+    </div>
+
+    <!-- Hero -->
+    <section class="hero">
+        <h1>Pindwara & Jhadoli ka #1 Food Delivery</h1>
+        <p>Ghar baithe mangwayein apna favourite khana!</p>
+        <div class="search-container">
+            <input type="text" class="search-bar" id="searchInput" placeholder="Restaurant ya dish search karein...">
+            <button class="search-btn" onclick="searchFood()">🔍</button>
+            <button class="search-btn" id="voiceSearchBtn" onclick="startVoiceSearch()" style="background: var(--secondary); margin-left: 10px;" title="Voice Search">
+                🎤
+            </button>
+        </div>
+    </section>
+
+    <!-- Categories -->
+    <section class="categories">
+        <h2 class="section-title">Categories</h2>
+        <div class="category-grid" id="categoryGrid"></div>
+
+        <div class="filter-bar">
+            <button class="filter-btn active" onclick="filterFood('all')">All</button>
+            <button class="filter-btn" onclick="filterFood('veg')">🥗 Veg</button>
+            <button class="filter-btn" onclick="filterFood('non-veg')">🍗 Non-Veg</button>
+            <button class="filter-btn" onclick="filterFood('price-low')">💰 Low to High</button>
+        </div>
+
+        <div class="food-grid" id="foodGrid"></div>
+    </section>
+
+    <!-- Cart Sidebar -->
+    <div class="cart-sidebar" id="cartSidebar">
+        <div class="cart-header">
+            <h2>Your Cart</h2>
+            <button class="close-cart" onclick="toggleCart()">×</button>
+        </div>
+        <div class="cart-items" id="cartItems">
+            <div class="empty-cart">
+                <div class="empty-cart-icon">🛒</div>
+                <p>Aapka cart khali hai</p>
+            </div>
+        </div>
+        <div class="cart-footer" id="cartFooter" style="display: none;">
+            <div class="cart-total">
+                <span>Total:</span>
+                <span id="cartTotal">₹0</span>
+            </div>
+            <button class="checkout-btn" onclick="proceedToCheckout()">Checkout</button>
+        </div>
+    </div>
+
+    <!-- Auth Modal -->
+    <div class="modal" id="authModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Login / Sign Up</h2>
+                <button class="close-modal" onclick="closeAuthModal()">×</button>
+            </div>
+            
+            <div class="auth-info" id="authInfo">
+                📧 Email pe OTP code bhejenge<br>
+                <small style="color: #666;">Spam/Junk folder bhi check karein</small>
+            </div>
+
+            <form id="authForm" onsubmit="handleAuth(event)">
+                <div class="form-group">
+                    <label>Email Address</label>
+                    <input type="email" id="emailInput" placeholder="your@email.com" required>
+                </div>
+                
+                <div class="form-group" id="otpGroup" style="display: none;">
+                    <label>OTP Code</label>
+                    <input type="text" id="otpInput" placeholder="Enter OTP code" maxlength="8" pattern="[0-9]{6,8}">
+                    <div class="resend-otp" id="resendSection" style="display: none;">
+                        OTP nahi mila? <span class="resend-link" id="resendLink" onclick="resendOTP()">Resend OTP</span>
+                        <span id="resendTimer" style="color: #666;"></span>
+                    </div>
+                </div>
+                
+                <div class="form-group" id="nameGroup" style="display: none;">
+                    <label>Aapka Naam</label>
+                    <input type="text" id="userName" placeholder="Naam enter karein">
+                </div>
+
+                <div class="form-group" id="mobileGroup" style="display: none;">
+                    <label>Mobile Number (for orders)</label>
+                    <input type="tel" id="mobileNumber" placeholder="10 digit mobile number" maxlength="10" pattern="[0-9]{10}">
+                </div>
+                
+                <button type="submit" class="btn btn-primary" style="width: 100%;" id="authBtn">
+                    <span id="authBtnText">Send OTP</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Map Picker Modal -->
+    <div class="modal" id="mapPickerModal">
+        <div class="modal-content" style="max-width: 800px;">
+            <div class="modal-header">
+                <h2>📍 Select Your Location</h2>
+                <button class="close-modal" onclick="closeMapPicker()">×</button>
+            </div>
+            <div style="margin-bottom: 15px;">
+                <p style="color: #666; font-size: 14px; margin-bottom: 10px;">Click on the map or drag the marker to select your exact location</p>
+                <div style="display: flex; gap: 10px;">
+                    <input type="text" id="mapSearchBox" placeholder="Search for a place..." style="flex: 1; padding: 10px; border: 2px solid #ddd; border-radius: 8px;">
+                    <button type="button" onclick="searchMapLocation()" style="padding: 10px 20px; background: var(--primary); color: white; border: none; border-radius: 8px; cursor: pointer;">🔍 Search</button>
+                </div>
+            </div>
+            <div id="mapContainer" style="width: 100%; height: 400px; border-radius: 10px; overflow: hidden; margin-bottom: 15px; background: #e0e0e0; display: flex; align-items: center; justify-content: center; color: #666;">
+                <div style="text-align: center;">
+                    <div style="font-size: 48px; margin-bottom: 10px;">🗺️</div>
+                    <p>Map will load here</p>
+                    <p style="font-size: 12px; margin-top: 5px;">(Using OpenStreetMap)</p>
+                </div>
+            </div>
+            <div id="selectedLocationInfo" style="background: #f0f8ff; padding: 15px; border-radius: 8px; margin-bottom: 15px; display: none;">
+                <p><strong>Selected Location:</strong></p>
+                <p id="selectedAddress" style="color: #666; margin-top: 5px;"></p>
+                <p id="selectedCoords" style="color: #999; font-size: 12px; margin-top: 5px;"></p>
+            </div>
+            <button type="button" onclick="confirmMapLocation()" class="btn btn-success" id="confirmLocationBtn" disabled>
+                ✅ Confirm This Location
+            </button>
+        </div>
+    </div>
+
+    <!-- Checkout Modal -->
+    <div class="modal" id="checkoutModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Checkout</h2>
+                <button class="close-modal" onclick="closeCheckoutModal()">×</button>
+            </div>
+            <form id="checkoutForm" onsubmit="placeOrder(event)">
+                <div class="form-group">
+                    <label>Delivery Address</label>
+                    <div style="display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap;">
+                        <button type="button" class="btn btn-secondary" onclick="useCurrentLocation()" style="width: auto; padding: 10px 20px; flex: 1; min-width: 180px;">
+                            📍 Use Current Location
+                        </button>
+                        <button type="button" class="btn btn-secondary" onclick="openMapPicker()" style="width: auto; padding: 10px 20px; flex: 1; min-width: 180px; background: #4ecdc4;">
+                            🗺️ Pick from Map
+                        </button>
+                    </div>
+                    <textarea id="deliveryAddress" required placeholder="Enter your complete delivery address"></textarea>
+                    <div id="locationStatus" style="margin-top: 8px; font-size: 13px; color: #666;"></div>
+                </div>
+                <div class="form-group">
+                    <label>Landmark</label>
+                    <input type="text" id="landmark">
+                </div>
+                <div class="form-group">
+                    <label>Contact Number</label>
+                    <input type="tel" id="contactNumber" maxlength="10" required>
+                </div>
+                <div class="form-group">
+                    <label>Payment Method</label>
+                    <select id="paymentMethod" onchange="updatePaymentInfo()" required>
+                        <option value="">-- Select Payment Method --</option>
+                        <option value="online">💳 Pay Online (UPI/Card/Net Banking)</option>
+                        <option value="cod">💵 Cash on Delivery</option>
+                    </select>
+                    <div id="paymentInfo" style="margin-top: 10px; font-size: 13px; color: #666;"></div>
+                </div>
+                
+                <!-- Delivery Zone Info -->
+                <div id="deliveryZoneInfo" style="background: #e7f3ff; padding: 15px; border-radius: 10px; margin-bottom: 20px; display: none;">
+                    <h4 style="margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
+                        <span>📍</span>
+                        <span>Delivery Zone Information</span>
+                    </h4>
+                    <div style="font-size: 14px; color: #666;">
+                        <p style="margin-bottom: 5px;"><strong>Zone:</strong> <span id="zoneName">-</span></p>
+                        <p style="margin-bottom: 5px;"><strong>Distance:</strong> <span id="zoneDistance">-</span></p>
+                        <p style="margin-bottom: 5px;"><strong>Delivery Time:</strong> <span id="zoneTime">-</span></p>
+                    </div>
+                </div>
+                
+                <div style="background: #f8f9fa; padding: 15px; border-radius: 10px; margin-bottom: 20px;">
+                    <p style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                        <span>Subtotal:</span>
+                        <span id="checkoutSubtotal">₹0</span>
+                    </p>
+                    <p style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                        <span>Delivery:</span>
+                        <span id="deliveryChargeDisplay">₹20</span>
+                    </p>
+                    <p style="display: flex; justify-content: space-between; font-weight: bold; font-size: 18px; margin-top: 10px; padding-top: 10px; border-top: 2px solid #ddd;">
+                        <span>Total:</span>
+                        <span id="checkoutTotal">₹0</span>
+                    </p>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Place Order</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Location Popup Modal -->
+    <div class="location-modal" id="locationModal">
+        <div class="location-modal-content">
+            <div class="location-header">
+                <h2>📍 Select Your Location</h2>
+                <p>We need your location to show nearby restaurants</p>
+            </div>
+            
+            <div class="location-options">
+                <button class="location-btn primary" onclick="detectLocation()">
+                    <span class="btn-icon">📍</span>
+                    <div class="btn-text">
+                        <strong>Use Current Location</strong>
+                        <small>Using GPS</small>
+                    </div>
+                </button>
+                
+                <div class="divider">
+                    <span>OR</span>
+                </div>
+                
+                <div class="search-location">
+                    <input type="text" id="locationSearch" placeholder="Search for area, street name..." class="location-input">
+                    <button class="search-location-btn" onclick="searchLocation()">
+                        🔍 Search
+                    </button>
+                </div>
+                
+                <div class="popular-locations" id="popularLocations">
+                    <h3>Popular Locations in Pindwara</h3>
+                    <div class="location-chips">
+                        <button class="location-chip" onclick="selectLocation('Main Market, Pindwara', 25.0333, 73.0500)">
+                            📍 Main Market
+                        </button>
+                        <button class="location-chip" onclick="selectLocation('Station Road, Pindwara', 25.0350, 73.0520)">
+                            📍 Station Road
+                        </button>
+                        <button class="location-chip" onclick="selectLocation('Civil Lines, Pindwara', 25.0380, 73.0480)">
+                            📍 Civil Lines
+                        </button>
+                        <button class="location-chip" onclick="selectLocation('Jhadoli', 25.0500, 73.0600)">
+                            📍 Jhadoli
+                        </button>
+                        <button class="location-chip" onclick="selectLocation('Bus Stand Area, Pindwara', 25.0320, 73.0510)">
+                            📍 Bus Stand Area
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Location Display Bar (After selection) -->
+    <div class="location-bar" id="locationBar" style="display: none;">
+        <div class="location-bar-content">
+            <span class="location-icon">📍</span>
+            <div class="location-text">
+                <small>Delivering to</small>
+                <strong id="selectedLocationText">Your Location</strong>
+            </div>
+            <button class="change-location-btn" onclick="changeLocation()">Change</button>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <!-- Rating Modal -->
+    <div class="modal" id="ratingModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>⭐ Rate Your Experience</h2>
+                <button class="close-modal" onclick="closeRatingModal()">×</button>
+            </div>
+            <div id="ratingContent">
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <h3 id="ratingOrderNumber" style="color: var(--primary);"></h3>
+                </div>
+                
+                <div style="margin-bottom: 25px;">
+                    <h4 style="margin-bottom: 10px;">Food Quality:</h4>
+                    <div class="star-rating" id="foodRating">
+                        <span class="star" data-rating="1" onclick="setRating('food', 1)">☆</span>
+                        <span class="star" data-rating="2" onclick="setRating('food', 2)">☆</span>
+                        <span class="star" data-rating="3" onclick="setRating('food', 3)">☆</span>
+                        <span class="star" data-rating="4" onclick="setRating('food', 4)">☆</span>
+                        <span class="star" data-rating="5" onclick="setRating('food', 5)">☆</span>
+                    </div>
+                </div>
+
+                <div style="margin-bottom: 25px;">
+                    <h4 style="margin-bottom: 10px;">Delivery Service:</h4>
+                    <div class="star-rating" id="deliveryRating">
+                        <span class="star" data-rating="1" onclick="setRating('delivery', 1)">☆</span>
+                        <span class="star" data-rating="2" onclick="setRating('delivery', 2)">☆</span>
+                        <span class="star" data-rating="3" onclick="setRating('delivery', 3)">☆</span>
+                        <span class="star" data-rating="4" onclick="setRating('delivery', 4)">☆</span>
+                        <span class="star" data-rating="5" onclick="setRating('delivery', 5)">☆</span>
+                    </div>
+                </div>
+
+                <div style="margin-bottom: 25px;">
+                    <h4 style="margin-bottom: 10px;">Review (Optional):</h4>
+                    <textarea id="reviewText" rows="4" style="width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 8px; font-size: 16px;" placeholder="Tell us about your experience..."></textarea>
+                </div>
+
+                <button class="btn btn-success" onclick="submitRating()">Submit Rating</button>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .star-rating {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            font-size: 40px;
+        }
+
+        .star {
+            cursor: pointer;
+            transition: all 0.2s;
+            color: #ddd;
+        }
+
+        .star:hover,
+        .star.active {
+            color: #ffd700;
+            transform: scale(1.2);
+        }
+    </style>
+
+    <!-- Footer -->
+    <footer>
+        <div class="footer-content">
+            <div class="footer-section">
+                <h3>Khaana Express</h3>
+                <p>Pindwara aur Jhadoli ki fastest food delivery</p>
+            </div>
+            <div class="footer-section">
+                <h3>Contact</h3>
+                <p>📞 +91 XXXXXXXXXX</p>
+                <p>📧 info@khaanaexpress.com</p>
+            </div>
+            <div class="footer-section">
+                <h3>Areas</h3>
+                <p>• Pindwara</p>
+                <p>• Jhadoli</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- SUPABASE - MULTIPLE CDN FALLBACK -->
+    <script>
+        // Load Supabase with multiple CDN fallback
+        (function() {
+            const cdns = [
+                'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js',
+                'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js'
+            ];
+            
+            let loadAttempt = 0;
+            
+            function loadNext() {
+                if (loadAttempt >= cdns.length) {
+                    console.error('❌ Failed to load Supabase from all CDNs');
+                    showToast('⚠️ Offline mode - some features limited', 'error');
+                    return;
+                }
+                
+                const script = document.createElement('script');
+                script.src = cdns[loadAttempt];
+                
+                script.onload = function() {
+                    console.log('✅ Supabase loaded from:', cdns[loadAttempt]);
+                    initializeApp();
+                };
+                
+                script.onerror = function() {
+                    console.warn('❌ Failed to load from:', cdns[loadAttempt]);
+                    loadAttempt++;
+                    loadNext();
+                };
+                
+                document.head.appendChild(script);
+            }
+            
+            loadNext();
+        })();
+    </script>
+
+    <script>
+        // ============================================
+        // CONFIGURATION
+        // ============================================
+        const SUPABASE_URL = 'https://dxqjvjfbgrdbsinyeues.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR4cWp2amZiZ3JkYnNpbnlldWVzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM2MjQxMDQsImV4cCI6MjA3OTIwMDEwNH0.knAJljYTiy6mA64zv1cmxGvkcYHP-uIUbyYEXQeryog';
+        
+        let supabase = null;
+        let cart = [];
+        let currentUser = null;
+        let userLocation = null;
+        let allFoodItems = [];
+        let currentCategory = 'all';
+        let currentFilter = 'all';
+        let deferredPrompt = null;
+        let authStep = 'email'; // email, otp, complete
+        let resendTimer = null;
+        let resendCountdown = 0;
+        let isProcessing = false; // Prevent double submissions
+
+        // ============================================
+        // INITIALIZATION
+        // ============================================
+        function initializeApp() {
+            // Initialize Supabase
+            try {
+                if (window.supabase && window.supabase.createClient) {
+                    supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+                    console.log('✅ Supabase initialized successfully');
+                    
+                    // Check if user is already logged in
+                    checkExistingSession();
+                } else {
+                    console.warn('⚠️ Supabase not available - offline mode');
+                }
+            } catch (error) {
+                console.error('❌ Supabase initialization error:', error);
+                showToast('⚠️ Connection error - using offline mode', 'error');
+            }
+
+            // Hide loading screen
+            setTimeout(function() {
+                document.getElementById('loadingScreen').classList.add('hide');
+            }, 1000);
+
+            // Load data
+            loadCartFromStorage();
+            loadCategories();
+            loadFoodItems();
+
+            // Setup PWA
+            setupPWA();
+
+            // Show location popup
+            setTimeout(function() {
+                if (!localStorage.getItem('locationPermission')) {
+                    document.getElementById('locationPopup').classList.add('show');
+                }
+            }, 2000);
+        }
+
+        // Fallback if Supabase doesn't load
+        window.addEventListener('load', function() {
+            // Check location on page load
+            checkLocationOnLoad();
+            
+            setTimeout(function() {
+                if (!window.supabase) {
+                    console.warn('⚠️ Supabase failed to load - initializing without it');
+                    initializeApp();
+                }
+            }, 3000);
+        });
+
+        // ============================================
+        // AUTH - EMAIL OTP (IMPROVED & PRODUCTION READY)
+        // ============================================
+        async function checkExistingSession() {
+            if (!supabase) return;
+            
+            try {
+                const { data: { session }, error } = await supabase.auth.getSession();
+                
+                if (error) {
+                    console.error('❌ Session check error:', error);
+                    return;
+                }
+                
+                if (session) {
+                    const user = session.user;
+                    currentUser = {
+                        id: user.id,
+                        email: user.email,
+                        name: user.user_metadata.name || user.email.split('@')[0],
+                        mobile: user.user_metadata.mobile || ''
+                    };
+                    updateUIForLoggedInUser();
+                    console.log('✅ User session restored:', currentUser.name);
+                }
+            } catch (error) {
+                console.error('❌ Session check error:', error);
+            }
+        }
+
+        async function handleAuth(event) {
+            event.preventDefault();
+            
+            // Prevent double submission
+            if (isProcessing) {
+                console.log('⚠️ Already processing...');
+                return;
+            }
+            
+            const email = document.getElementById('emailInput').value.trim();
+            const otp = document.getElementById('otpInput').value.trim();
+            const name = document.getElementById('userName').value.trim();
+            const mobile = document.getElementById('mobileNumber').value.trim();
+
+            if (authStep === 'email') {
+                await sendEmailOTP(email);
+            } else if (authStep === 'otp') {
+                await verifyOTP(email, otp);
+            } else if (authStep === 'complete') {
+                await completeRegistration(name, mobile);
+            }
+        }
+
+        async function sendEmailOTP(email) {
+            if (!supabase) {
+                showToast('❌ Connection error - Supabase not loaded', 'error');
+                return;
+            }
+
+            if (!email || !validateEmail(email)) {
+                showToast('❌ Please enter a valid email', 'error');
+                return;
+            }
+
+            isProcessing = true;
+            setButtonLoading(true, 'Sending OTP...');
+
+            try {
+                console.log('📧 Sending OTP to:', email);
+                
+                const { data, error } = await supabase.auth.signInWithOtp({
+                    email: email,
+                    options: {
+                        shouldCreateUser: true,
+                        // Don't include emailRedirectTo - we want OTP, not magic link
+                        data: {
+                            app_name: 'Khaana Express'
+                        }
+                    }
+                });
+
+                if (error) {
+                    console.error('❌ OTP Send Error:', error);
+                    handleOTPError(error);
+                    return;
+                }
+
+                console.log('✅ OTP Response:', data);
+
+                // Success - Move to OTP verification step
+                authStep = 'otp';
+                document.getElementById('otpGroup').style.display = 'block';
+                document.getElementById('resendSection').style.display = 'block';
+                document.getElementById('authBtn').querySelector('#authBtnText').textContent = 'Verify OTP';
+                document.getElementById('authInfo').innerHTML = 
+                    '✅ <b>OTP sent successfully!</b><br>' +
+                    '<small>Check: <b>' + email + '</b></small><br>' +
+                    '<small style="color: #ff6b6b;">⚠️ Spam/Junk folder bhi zaroor check karein!</small>';
+                document.getElementById('emailInput').disabled = true;
+                document.getElementById('otpInput').focus();
+                
+                startResendTimer(60); // 60 second cooldown
+                showToast('📧 OTP sent! Check your email', 'success');
+
+            } catch (error) {
+                console.error('❌ Send OTP error:', error);
+                showToast('❌ Error: ' + error.message, 'error');
+            } finally {
+                isProcessing = false;
+                setButtonLoading(false);
+            }
+        }
+
+        async function verifyOTP(email, otp) {
+            if (!supabase) {
+                showToast('❌ Connection error', 'error');
+                return;
+            }
+
+            if (!otp || otp.length < 6 || otp.length > 8) {
+                showToast('❌ Please enter valid OTP (6-8 digits)', 'error');
+                document.getElementById('otpInput').focus();
+                return;
+            }
+
+            isProcessing = true;
+            setButtonLoading(true, 'Verifying...');
+
+            try {
+                console.log('🔐 Verifying OTP for:', email);
+
+                const { data, error } = await supabase.auth.verifyOtp({
+                    email: email,
+                    token: otp,
+                    type: 'email'
+                });
+
+                if (error) {
+                    console.error('❌ Verify Error:', error);
+                    handleVerifyError(error);
+                    return;
+                }
+
+                console.log('✅ OTP Verified:', data);
+
+                // Check if user has name and mobile
+                const userData = data.user.user_metadata;
+                
+                if (userData.name && userData.mobile) {
+                    // Existing user - direct login
+                    currentUser = {
+                        id: data.user.id,
+                        email: data.user.email,
+                        name: userData.name,
+                        mobile: userData.mobile
+                    };
+                    loginSuccess();
+                } else {
+                    // New user - ask for details
+                    authStep = 'complete';
+                    document.getElementById('nameGroup').style.display = 'block';
+                    document.getElementById('mobileGroup').style.display = 'block';
+                    document.getElementById('otpGroup').style.display = 'none';
+                    document.getElementById('authBtn').querySelector('#authBtnText').textContent = 'Complete Registration';
+                    document.getElementById('authInfo').innerHTML = '✅ Email verified! Please complete your profile';
+                    document.getElementById('userName').focus();
+                    showToast('✅ Email verified!', 'success');
+                }
+
+            } catch (error) {
+                console.error('❌ Verify catch error:', error);
+                showToast('❌ Verification failed: ' + error.message, 'error');
+            } finally {
+                isProcessing = false;
+                setButtonLoading(false);
+            }
+        }
+
+        async function completeRegistration(name, mobile) {
+            if (!supabase) {
+                showToast('❌ Connection error', 'error');
+                return;
+            }
+
+            if (!name || name.length < 2) {
+                showToast('❌ Please enter a valid name', 'error');
+                document.getElementById('userName').focus();
+                return;
+            }
+
+            if (mobile && !validateMobile(mobile)) {
+                showToast('❌ Please enter 10 digit mobile number', 'error');
+                document.getElementById('mobileNumber').focus();
+                return;
+            }
+
+            isProcessing = true;
+            setButtonLoading(true, 'Completing...');
+
+            try {
+                console.log('📝 Completing registration:', name);
+
+                const { data, error } = await supabase.auth.updateUser({
+                    data: { 
+                        name: name,
+                        mobile: mobile || ''
+                    }
+                });
+
+                if (error) {
+                    console.error('❌ Update error:', error);
+                    throw error;
+                }
+
+                console.log('✅ User profile updated:', data);
+
+                currentUser = {
+                    id: data.user.id,
+                    email: data.user.email,
+                    name: name,
+                    mobile: mobile || ''
+                };
+
+                loginSuccess();
+
+            } catch (error) {
+                console.error('❌ Complete registration error:', error);
+                showToast('❌ Error: ' + error.message, 'error');
+            } finally {
+                isProcessing = false;
+                setButtonLoading(false);
+            }
+        }
+
+        async function resendOTP() {
+            if (resendCountdown > 0) {
+                return; // Timer still running
+            }
+
+            const email = document.getElementById('emailInput').value;
+            document.getElementById('otpInput').value = '';
+            authStep = 'email';
+            
+            await sendEmailOTP(email);
+        }
+
+        function startResendTimer(seconds) {
+            resendCountdown = seconds;
+            const resendLink = document.getElementById('resendLink');
+            const timerSpan = document.getElementById('resendTimer');
+            
+            resendLink.classList.add('disabled');
+            resendLink.style.pointerEvents = 'none';
+            
+            if (resendTimer) clearInterval(resendTimer);
+            
+            resendTimer = setInterval(function() {
+                resendCountdown--;
+                timerSpan.textContent = '(' + resendCountdown + 's)';
+                
+                if (resendCountdown <= 0) {
+                    clearInterval(resendTimer);
+                    resendLink.classList.remove('disabled');
+                    resendLink.style.pointerEvents = 'auto';
+                    timerSpan.textContent = '';
+                }
+            }, 1000);
+        }
+
+        function handleOTPError(error) {
+            const msg = error.message.toLowerCase();
+            
+            if (msg.includes('rate limit') || msg.includes('too many')) {
+                showToast('⏱️ Too many requests! Wait 60 seconds', 'error');
+            } else if (msg.includes('email')) {
+                showToast('❌ Invalid email address', 'error');
+            } else if (msg.includes('network')) {
+                showToast('❌ Network error - check connection', 'error');
+            } else {
+                showToast('❌ Error: ' + error.message, 'error');
+            }
+        }
+
+        function handleVerifyError(error) {
+            const msg = error.message.toLowerCase();
+            
+            if (msg.includes('expired')) {
+                showToast('⏱️ OTP expired! Please resend', 'error');
+            } else if (msg.includes('invalid') || msg.includes('token')) {
+                showToast('❌ Invalid OTP! Try again', 'error');
+            } else {
+                showToast('❌ Error: ' + error.message, 'error');
+            }
+            
+            document.getElementById('otpInput').value = '';
+            document.getElementById('otpInput').focus();
+        }
+
+        function validateEmail(email) {
+            const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            return re.test(email);
+        }
+
+        function validateMobile(mobile) {
+            return /^[6-9]\d{9}$/.test(mobile);
+        }
+
+        function setButtonLoading(loading, text) {
+            const btn = document.getElementById('authBtn');
+            const btnText = document.getElementById('authBtnText');
+            
+            if (loading) {
+                btn.disabled = true;
+                btn.style.opacity = '0.7';
+                btnText.innerHTML = '<span class="loading-spinner"></span> ' + (text || 'Processing...');
+            } else {
+                btn.disabled = false;
+                btn.style.opacity = '1';
+                // Text will be set by the calling function
+            }
+        }
+
+        function loginSuccess() {
+            updateUIForLoggedInUser();
+            closeAuthModal();
+            showToast('🎉 Welcome ' + currentUser.name + '!', 'success');
+            console.log('✅ Login successful:', currentUser);
+            resetAuthForm();
+        }
+
+        function updateUIForLoggedInUser() {
+            const firstName = currentUser.name.split(' ')[0];
+            document.getElementById('userBtn').textContent = firstName;
+            console.log('✅ UI updated for user:', firstName);
+        }
+
+        function resetAuthForm() {
+            document.getElementById('authForm').reset();
+            document.getElementById('emailInput').disabled = false;
+            document.getElementById('otpGroup').style.display = 'none';
+            document.getElementById('nameGroup').style.display = 'none';
+            document.getElementById('mobileGroup').style.display = 'none';
+            document.getElementById('resendSection').style.display = 'none';
+            document.getElementById('authBtn').querySelector('#authBtnText').textContent = 'Send OTP';
+            document.getElementById('authInfo').innerHTML = '📧 Email pe OTP code bhejenge<br><small style="color: #666;">Spam/Junk folder bhi check karein</small>';
+            authStep = 'email';
+            
+            if (resendTimer) {
+                clearInterval(resendTimer);
+                resendTimer = null;
+            }
+            resendCountdown = 0;
+        }
+
+        async function handleUserClick() {
+            if (!currentUser) {
+                showAuthModal();
+            } else {
+                const logout = confirm('Logout karna hai?');
+                if (logout) {
+                    await logoutUser();
+                }
+            }
+        }
+
+        async function logoutUser() {
+            if (supabase) {
+                try {
+                    await supabase.auth.signOut();
+                    console.log('✅ User logged out');
+                } catch (error) {
+                    console.error('❌ Logout error:', error);
+                }
+            }
+            currentUser = null;
+            document.getElementById('userBtn').textContent = 'Login';
+            showToast('👋 Logged out successfully', 'success');
+        }
+
+        function showAuthModal() {
+            document.getElementById('authModal').classList.add('show');
+        }
+
+        function closeAuthModal() {
+            document.getElementById('authModal').classList.remove('show');
+            setTimeout(resetAuthForm, 300); // Reset after animation
+        }
+
+        // ============================================
+        // PWA SETUP
+        // ============================================
+        function setupPWA() {
+            window.addEventListener('beforeinstallprompt', function(e) {
+                e.preventDefault();
+                deferredPrompt = e;
+                setTimeout(function() {
+                    document.getElementById('installPrompt').classList.add('show');
+                }, 3000);
+            });
+
+            document.getElementById('installBtn').addEventListener('click', function() {
+                if (!deferredPrompt) return;
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then(function(result) {
+                    if (result.outcome === 'accepted') {
+                        showToast('App installing...', 'success');
+                    }
+                    deferredPrompt = null;
+                    document.getElementById('installPrompt').classList.remove('show');
+                });
+            });
+
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('service-worker.js')
+                    .then(function(reg) { console.log('✅ SW registered'); })
+                    .catch(function(err) { console.log('❌ SW error:', err); });
+            }
+        }
+
+        // ============================================
+        // LOCATION
+        // ============================================
+        function requestLocation() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    function(position) {
+                        userLocation = {
+                            lat: position.coords.latitude,
+                            lng: position.coords.longitude
+                        };
+                        localStorage.setItem('locationPermission', 'granted');
+                        localStorage.setItem('userLocation', JSON.stringify(userLocation));
+                        document.getElementById('locationPopup').classList.remove('show');
+                        document.getElementById('currentLocation').textContent = 'Pindwara, Rajasthan';
+                        showToast('📍 Location detected!', 'success');
+                    },
+                    function(error) {
+                        console.error('Location error:', error);
+                        skipLocation();
+                    }
+                );
+            }
+        }
+
+        function skipLocation() {
+            localStorage.setItem('locationPermission', 'denied');
+            document.getElementById('locationPopup').classList.remove('show');
+            document.getElementById('currentLocation').textContent = 'Pindwara / Jhadoli';
+        }
+
+        function changeLocation() {
+            requestLocation();
+        }
+
+        // ============================================
+        // LOAD DATA
+        // ============================================
+        function loadCategories() {
+            const categories = [
+                { id: 'all', name: 'All', icon: '🍽️' },
+                { id: 'fast-food', name: 'Fast Food', icon: '🍔' },
+                { id: 'indian', name: 'Indian', icon: '🍛' },
+                { id: 'chinese', name: 'Chinese', icon: '🍜' },
+                { id: 'pizza', name: 'Pizza', icon: '🍕' },
+                { id: 'biryani', name: 'Biryani', icon: '🍚' },
+                { id: 'desserts', name: 'Desserts', icon: '🍰' },
+                { id: 'beverages', name: 'Beverages', icon: '🥤' }
+            ];
+
+            document.getElementById('categoryGrid').innerHTML = categories.map(function(cat) {
+                return '<div class="category-card ' + (cat.id === 'all' ? 'active' : '') + '" onclick="filterByCategory(\'' + cat.id + '\')">' +
+                    '<div class="category-icon">' + cat.icon + '</div>' +
+                    '<div>' + cat.name + '</div>' +
+                    '</div>';
+            }).join('');
+        }
+
+        function loadFoodItems() {
+            allFoodItems = [
+                {
+                    id: 1,
+                    name: 'Veg Burger',
+                    description: 'Fresh veggie patty with cheese',
+                    price: 80,
+                    image_url: 'https://images.unsplash.com/photo-1520072959219-c595dc870360?w=400',
+                    category: 'fast-food',
+                    restaurant: 'Burger King',
+                    type: 'veg',
+                    rating: 4.5
+                },
+                {
+                    id: 2,
+                    name: 'Chicken Biryani',
+                    description: 'Aromatic rice with tender chicken',
+                    price: 150,
+                    image_url: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=400',
+                    category: 'biryani',
+                    restaurant: 'Biryani House',
+                    type: 'non-veg',
+                    rating: 4.8
+                },
+                {
+                    id: 3,
+                    name: 'Paneer Pizza',
+                    description: 'Loaded with paneer and cheese',
+                    price: 250,
+                    image_url: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=400',
+                    category: 'pizza',
+                    restaurant: 'Pizza Corner',
+                    type: 'veg',
+                    rating: 4.6
+                },
+                {
+                    id: 4,
+                    name: 'Veg Chowmein',
+                    description: 'Hakka noodles with vegetables',
+                    price: 100,
+                    image_url: 'https://images.unsplash.com/photo-1585032226651-759b368d7246?w=400',
+                    category: 'chinese',
+                    restaurant: 'Chinese Corner',
+                    type: 'veg',
+                    rating: 4.3
+                },
+                {
+                    id: 5,
+                    name: 'Masala Dosa',
+                    description: 'Crispy dosa with potato filling',
+                    price: 60,
+                    image_url: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=400',
+                    category: 'indian',
+                    restaurant: 'South Indian',
+                    type: 'veg',
+                    rating: 4.7
+                },
+                {
+                    id: 6,
+                    name: 'Gulab Jamun',
+                    description: 'Sweet milk dumplings',
+                    price: 50,
+                    image_url: 'https://images.unsplash.com/photo-1571877227200-a0d98ea607e9?w=400',
+                    category: 'desserts',
+                    restaurant: 'Sweet House',
+                    type: 'veg',
+                    rating: 4.9
+                },
+                {
+                    id: 7,
+                    name: 'Cold Coffee',
+                    description: 'Chilled coffee with ice cream',
+                    price: 70,
+                    image_url: 'https://images.unsplash.com/photo-1517487881594-2787fef5ebf7?w=400',
+                    category: 'beverages',
+                    restaurant: 'Cafe Delight',
+                    type: 'veg',
+                    rating: 4.5
+                },
+                {
+                    id: 8,
+                    name: 'Chicken Burger',
+                    description: 'Juicy chicken patty',
+                    price: 120,
+                    image_url: 'https://images.unsplash.com/photo-1553979459-d2229ba7433b?w=400',
+                    category: 'fast-food',
+                    restaurant: 'Burger King',
+                    type: 'non-veg',
+                    rating: 4.6
+                }
+            ];
+            displayFoodItems();
+        }
+
+        function displayFoodItems() {
+            let items = allFoodItems;
+
+            // Filter by category
+            if (currentCategory !== 'all') {
+                items = items.filter(function(item) {
+                    return item.category === currentCategory;
+                });
+            }
+
+            // Filter by type
+            if (currentFilter === 'veg') {
+                items = items.filter(function(item) { return item.type === 'veg'; });
+            } else if (currentFilter === 'non-veg') {
+                items = items.filter(function(item) { return item.type === 'non-veg'; });
+            } else if (currentFilter === 'price-low') {
+                items.sort(function(a, b) { return a.price - b.price; });
+            }
+
+            document.getElementById('foodGrid').innerHTML = items.map(function(item) {
+                const cartItem = cart.find(function(c) { return c.id === item.id; });
+                const qty = cartItem ? cartItem.quantity : 0;
+
+                return '<div class="food-card">' +
+                    '<img src="' + item.image_url + '" class="food-image" alt="' + item.name + '">' +
+                    '<div class="food-info">' +
+                    '<div class="food-header">' +
+                    '<h3 class="food-name">' + item.name + '</h3>' +
+                    '<div class="food-veg-indicator ' + item.type + '"></div>' +
+                    '</div>' +
+                    '<p class="food-restaurant">📍 ' + item.restaurant + '</p>' +
+                    '<p class="food-description">' + item.description + '</p>' +
+                    '<div class="food-footer">' +
+                    '<span class="food-price">₹' + item.price + '</span>' +
+                    (qty === 0 ? 
+                        '<button class="add-to-cart-btn" onclick="addToCart(' + item.id + ')">Add +</button>' :
+                        '<div class="quantity-controls">' +
+                        '<button class="quantity-btn" onclick="decreaseQuantity(' + item.id + ')">-</button>' +
+                        '<span class="quantity-value">' + qty + '</span>' +
+                        '<button class="quantity-btn" onclick="increaseQuantity(' + item.id + ')">+</button>' +
+                        '</div>'
+                    ) +
+                    '</div>' +
+                    '</div>' +
+                    '</div>';
+            }).join('');
+        }
+
+        function filterByCategory(category) {
+            currentCategory = category;
+            document.querySelectorAll('.category-card').forEach(function(card) {
+                card.classList.remove('active');
+            });
+            event.target.closest('.category-card').classList.add('active');
+            displayFoodItems();
+        }
+
+        function filterFood(filter) {
+            currentFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(function(btn) {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            displayFoodItems();
+        }
+
+        function searchFood() {
+            const term = document.getElementById('searchInput').value.toLowerCase();
+            if (!term) {
+                displayFoodItems();
+                return;
+            }
+
+            const filtered = allFoodItems.filter(function(item) {
+                return item.name.toLowerCase().includes(term) ||
+                       item.description.toLowerCase().includes(term) ||
+                       item.restaurant.toLowerCase().includes(term);
+            });
+            
+            allFoodItems = filtered.length > 0 ? filtered : allFoodItems;
+            displayFoodItems();
+        }
+
+        // ============================================
+        // CART
+        // ============================================
+        function addToCart(id) {
+            const item = allFoodItems.find(function(f) { return f.id === id; });
+            if (!item) return;
+
+            const existing = cart.find(function(c) { return c.id === id; });
+            if (existing) {
+                existing.quantity++;
+            } else {
+                cart.push(Object.assign({}, item, { quantity: 1 }));
+            }
+
+            updateCart();
+            showToast(item.name + ' added!', 'success');
+        }
+
+        function increaseQuantity(id) {
+            const item = cart.find(function(c) { return c.id === id; });
+            if (item) {
+                item.quantity++;
+                updateCart();
+            }
+        }
+
+        function decreaseQuantity(id) {
+            const item = cart.find(function(c) { return c.id === id; });
+            if (item) {
+                if (item.quantity > 1) {
+                    item.quantity--;
+                } else {
+                    cart = cart.filter(function(c) { return c.id !== id; });
+                }
+                updateCart();
+            }
+        }
+
+        function removeFromCart(id) {
+            cart = cart.filter(function(c) { return c.id !== id; });
+            updateCart();
+        }
+
+        function updateCart() {
+            localStorage.setItem('cart', JSON.stringify(cart));
+            updateCartCount();
+            displayCartItems();
+            displayFoodItems();
+        }
+
+        function updateCartCount() {
+            const total = cart.reduce(function(sum, item) { return sum + item.quantity; }, 0);
+            const el = document.getElementById('cartCount');
+            el.textContent = total;
+            el.style.display = total > 0 ? 'flex' : 'none';
+        }
+
+        function displayCartItems() {
+            const container = document.getElementById('cartItems');
+            const footer = document.getElementById('cartFooter');
+
+            if (cart.length === 0) {
+                container.innerHTML = '<div class="empty-cart"><div class="empty-cart-icon">🛒</div><p>Cart is empty</p></div>';
+                footer.style.display = 'none';
+                return;
+            }
+
+            container.innerHTML = cart.map(function(item) {
+                return '<div class="cart-item">' +
+                    '<img src="' + item.image_url + '" class="cart-item-image">' +
+                    '<div class="cart-item-details">' +
+                    '<div class="cart-item-name">' + item.name + '</div>' +
+                    '<div class="cart-item-price">₹' + item.price + ' × ' + item.quantity + '</div>' +
+                    '<div class="quantity-controls" style="margin-top: 10px;">' +
+                    '<button class="quantity-btn" onclick="decreaseQuantity(' + item.id + ')">-</button>' +
+                    '<span class="quantity-value">' + item.quantity + '</span>' +
+                    '<button class="quantity-btn" onclick="increaseQuantity(' + item.id + ')">+</button>' +
+                    '<button onclick="removeFromCart(' + item.id + ')" style="margin-left: 10px; color: red; border: none; background: none; cursor: pointer;">🗑️</button>' +
+                    '</div>' +
+                    '</div>' +
+                    '</div>';
+            }).join('');
+
+            const total = cart.reduce(function(sum, item) { return sum + (item.price * item.quantity); }, 0);
+            document.getElementById('cartTotal').textContent = '₹' + total;
+            footer.style.display = 'block';
+        }
+
+        function loadCartFromStorage() {
+            const saved = localStorage.getItem('cart');
+            if (saved) {
+                cart = JSON.parse(saved);
+                updateCart();
+            }
+        }
+
+        function toggleCart() {
+            document.getElementById('cartSidebar').classList.toggle('open');
+        }
+
+        // ============================================
+        // CHECKOUT
+        // ============================================
+        async function proceedToCheckout() {
+            if (!currentUser) {
+                showToast('Please login first', 'error');
+                toggleCart();
+                showAuthModal();
+                return;
+            }
+
+            const subtotal = cart.reduce(function(sum, item) { return sum + (item.price * item.quantity); }, 0);
+            document.getElementById('checkoutSubtotal').textContent = '₹' + subtotal;
+            document.getElementById('checkoutTotal').textContent = '₹' + (subtotal + 20);
+            document.getElementById('contactNumber').value = currentUser.mobile;
+
+            toggleCart();
+            document.getElementById('checkoutModal').classList.add('show');
+        }
+
+        function closeCheckoutModal() {
+            document.getElementById('checkoutModal').classList.remove('show');
+        }
+
+        // Use Current Location
+        async function useCurrentLocation() {
+            const statusDiv = document.getElementById('locationStatus');
+            const addressField = document.getElementById('deliveryAddress');
+            
+            statusDiv.innerHTML = '📍 Getting your location...';
+            statusDiv.style.color = '#0066cc';
+
+            if (!navigator.geolocation) {
+                statusDiv.innerHTML = '❌ Geolocation not supported by your browser';
+                statusDiv.style.color = '#d63031';
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                async function(position) {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    
+                    // Save location
+                    userLocation = { lat: lat, lng: lng };
+                    
+                    statusDiv.innerHTML = '✅ Location found! Getting address...';
+                    
+                    // Try to get address from coordinates using reverse geocoding
+                    try {
+                        const address = await reverseGeocode(lat, lng);
+                        addressField.value = address;
+                        statusDiv.innerHTML = '✅ Location detected successfully!';
+                        statusDiv.style.color = '#00b894';
+                    } catch (error) {
+                        // If reverse geocoding fails, just use coordinates
+                        addressField.value = `Lat: ${lat.toFixed(6)}, Lng: ${lng.toFixed(6)}\n(Please add more details like house number, landmark)`;
+                        statusDiv.innerHTML = '✅ GPS coordinates added. Please add more details.';
+                        statusDiv.style.color = '#fdcb6e';
+                    }
+                },
+                function(error) {
+                    console.error('Location error:', error);
+                    let errorMsg = '';
+                    
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            errorMsg = '❌ Location permission denied. Please enable location access.';
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            errorMsg = '❌ Location information unavailable.';
+                            break;
+                        case error.TIMEOUT:
+                            errorMsg = '❌ Location request timed out.';
+                            break;
+                        default:
+                            errorMsg = '❌ Unknown error occurred.';
+                    }
+                    
+                    statusDiv.innerHTML = errorMsg;
+                    statusDiv.style.color = '#d63031';
+                }
+            );
+        }
+
+        // Reverse Geocoding (Get address from coordinates)
+        async function reverseGeocode(lat, lng) {
+            try {
+                // Using Nominatim (OpenStreetMap) for reverse geocoding
+                const response = await fetch(
+                    `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
+                    {
+                        headers: {
+                            'User-Agent': 'KhaanaExpress/1.0'
+                        }
+                    }
+                );
+                
+                if (!response.ok) throw new Error('Geocoding failed');
+                
+                const data = await response.json();
+                
+                if (data.display_name) {
+                    return data.display_name;
+                } else {
+                    throw new Error('Address not found');
+                }
+            } catch (error) {
+                console.error('Reverse geocoding error:', error);
+                throw error;
+            }
+        }
+
+        // Open Map Picker
+        function openMapPicker() {
+            document.getElementById('mapPickerModal').classList.add('show');
+            initSimpleMap();
+        }
+
+        function closeMapPicker() {
+            document.getElementById('mapPickerModal').classList.remove('show');
+        }
+
+        let selectedMapLocation = null;
+
+        // Simple Map Implementation
+        function initSimpleMap() {
+            const mapContainer = document.getElementById('mapContainer');
+            
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    function(position) {
+                        const lat = position.coords.latitude;
+                        const lng = position.coords.longitude;
+                        
+                        selectedMapLocation = { lat: lat, lng: lng };
+                        
+                        mapContainer.innerHTML = `
+                            <iframe 
+                                width="100%" 
+                                height="400" 
+                                frameborder="0" 
+                                scrolling="no" 
+                                marginheight="0" 
+                                marginwidth="0" 
+                                src="https://www.openstreetmap.org/export/embed.html?bbox=${lng-0.01},${lat-0.01},${lng+0.01},${lat+0.01}&layer=mapnik&marker=${lat},${lng}"
+                                style="border-radius: 10px;">
+                            </iframe>
+                        `;
+                        
+                        document.getElementById('selectedLocationInfo').style.display = 'block';
+                        document.getElementById('selectedCoords').textContent = `Coordinates: ${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+                        document.getElementById('confirmLocationBtn').disabled = false;
+                        
+                        reverseGeocode(lat, lng).then(address => {
+                            document.getElementById('selectedAddress').textContent = address;
+                        }).catch(() => {
+                            document.getElementById('selectedAddress').textContent = 'Current Location';
+                        });
+                    },
+                    function(error) {
+                        const lat = 25.0;
+                        const lng = 73.0;
+                        
+                        mapContainer.innerHTML = `
+                            <iframe 
+                                width="100%" 
+                                height="400" 
+                                frameborder="0" 
+                                scrolling="no" 
+                                marginheight="0" 
+                                marginwidth="0" 
+                                src="https://www.openstreetmap.org/export/embed.html?bbox=${lng-0.1},${lat-0.1},${lng+0.1},${lat+0.1}&layer=mapnik"
+                                style="border-radius: 10px;">
+                            </iframe>
+                            <p style="text-align: center; margin-top: 10px; color: #666;">Please search for your location</p>
+                        `;
+                    }
+                );
+            }
+        }
+
+        function searchMapLocation() {
+            const searchQuery = document.getElementById('mapSearchBox').value;
+            
+            if (!searchQuery) {
+                showToast('Please enter a location', 'error');
+                return;
+            }
+            
+            fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchQuery)}`, {
+                headers: { 'User-Agent': 'KhaanaExpress/1.0' }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data && data.length > 0) {
+                    const result = data[0];
+                    const lat = parseFloat(result.lat);
+                    const lng = parseFloat(result.lon);
+                    
+                    selectedMapLocation = { lat: lat, lng: lng };
+                    
+                    const mapContainer = document.getElementById('mapContainer');
+                    mapContainer.innerHTML = `
+                        <iframe 
+                            width="100%" 
+                            height="400" 
+                            frameborder="0" 
+                            scrolling="no" 
+                            src="https://www.openstreetmap.org/export/embed.html?bbox=${lng-0.01},${lat-0.01},${lng+0.01},${lat+0.01}&layer=mapnik&marker=${lat},${lng}"
+                            style="border-radius: 10px;">
+                        </iframe>
+                    `;
+                    
+                    document.getElementById('selectedLocationInfo').style.display = 'block';
+                    document.getElementById('selectedAddress').textContent = result.display_name;
+                    document.getElementById('selectedCoords').textContent = `Coordinates: ${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+                    document.getElementById('confirmLocationBtn').disabled = false;
+                    
+                    showToast('Location found!', 'success');
+                } else {
+                    showToast('Location not found', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Search error:', error);
+                showToast('Search failed', 'error');
+            });
+        }
+
+        function confirmMapLocation() {
+            if (!selectedMapLocation) {
+                showToast('Please select a location', 'error');
+                return;
+            }
+            
+            userLocation = selectedMapLocation;
+            const address = document.getElementById('selectedAddress').textContent;
+            document.getElementById('deliveryAddress').value = address;
+            document.getElementById('locationStatus').innerHTML = '✅ Location selected from map!';
+            document.getElementById('locationStatus').style.color = '#00b894';
+            
+            closeMapPicker();
+            showToast('Location confirmed!', 'success');
+        }
+
+        async function placeOrder(event) {
+            event.preventDefault();
+
+            const paymentMethod = document.getElementById('paymentMethod').value;
+            
+            if (!paymentMethod) {
+                showToast('Please select a payment method', 'error');
+                return;
+            }
+
+            const orderData = {
+                order_number: 'ORD' + Date.now(),
+                user_id: currentUser.id,
+                user_name: currentUser.name,
+                user_email: currentUser.email,
+                user_mobile: document.getElementById('contactNumber').value,
+                delivery_address: document.getElementById('deliveryAddress').value,
+                landmark: document.getElementById('landmark').value,
+                contact_number: document.getElementById('contactNumber').value,
+                items: cart,
+                subtotal: cart.reduce(function(sum, item) { return sum + (item.price * item.quantity); }, 0),
+                delivery_charges: deliveryCharge,
+                delivery_zone: currentDeliveryZone ? currentDeliveryZone.name : 'Zone 1',
+                delivery_distance: currentDeliveryZone ? currentDeliveryZone.distance : '0',
+                estimated_time: currentDeliveryZone ? currentDeliveryZone.delivery_time : '30-40 mins',
+                total_amount: cart.reduce(function(sum, item) { return sum + (item.price * item.quantity); }, 0) + deliveryCharge,
+                payment_method: paymentMethod,
+                payment_status: paymentMethod === 'cod' ? 'pending' : 'unpaid',
+                status: 'pending',
+                created_at: new Date().toISOString(),
+                customer_location: userLocation || { lat: 0, lng: 0 },
+                delivery_boy_id: null,
+                delivery_boy_location: null
+            };
+
+            // If online payment, initiate Razorpay
+            if (paymentMethod === 'online') {
+                initiateRazorpayPayment(orderData);
+            } else {
+                // COD - Direct order placement
+                await saveOrder(orderData);
+            }
+        }
+
+        // ============================================
+        // RAZORPAY PAYMENT INTEGRATION
+        // ============================================
+        function initiateRazorpayPayment(orderData) {
+            // Check if Razorpay is loaded
+            if (typeof Razorpay === 'undefined') {
+                showToast('Payment gateway not loaded. Please try again.', 'error');
+                return;
+            }
+
+            // Check if payment is enabled in admin settings
+            if (!isOnlinePaymentEnabled()) {
+                showToast('Online payment is currently disabled. Please use Cash on Delivery.', 'error');
+                return;
+            }
+
+            const razorpayKeyId = getRazorpayKey();
+            if (!razorpayKeyId) {
+                showToast('Payment gateway not configured. Please contact support.', 'error');
+                return;
+            }
+
+            const amountInPaise = orderData.total_amount * 100; // Convert to paise
+
+            const options = {
+                key: razorpayKeyId,
+                amount: amountInPaise,
+                currency: 'INR',
+                name: 'Khaana Express',
+                description: 'Food Order Payment',
+                image: 'https://via.placeholder.com/100x100?text=KE',
+                order_id: orderData.order_number,
+                handler: function(response) {
+                    // Payment successful
+                    handlePaymentSuccess(response, orderData);
+                },
+                prefill: {
+                    name: orderData.user_name,
+                    email: orderData.user_email,
+                    contact: orderData.user_mobile
+                },
+                notes: {
+                    order_number: orderData.order_number,
+                    address: orderData.delivery_address
+                },
+                theme: {
+                    color: '#ff6b6b'
+                },
+                modal: {
+                    ondismiss: function() {
+                        showToast('Payment cancelled', 'error');
+                    }
+                }
+            };
+
+            const razorpay = new Razorpay(options);
+            razorpay.open();
+        }
+
+        async function handlePaymentSuccess(razorpayResponse, orderData) {
+            // Update order with payment details
+            orderData.payment_status = 'paid';
+            orderData.payment_id = razorpayResponse.razorpay_payment_id;
+            orderData.razorpay_order_id = razorpayResponse.razorpay_order_id;
+            orderData.razorpay_signature = razorpayResponse.razorpay_signature;
+            orderData.payment_time = new Date().toISOString();
+
+            await saveOrder(orderData);
+            
+            showToast('✅ Payment successful! Order placed.', 'success');
+        }
+
+        async function saveOrder(orderData) {
+            // Save to Supabase
+            if (supabase) {
+                try {
+                    const { data, error } = await supabase
+                        .from('orders')
+                        .insert([orderData]);
+                    
+                    if (error) throw error;
+                    console.log('✅ Order saved to Supabase');
+                } catch (error) {
+                    console.error('❌ Supabase save error:', error);
+                    saveOrderToLocalStorage(orderData);
+                }
+            } else {
+                saveOrderToLocalStorage(orderData);
+            }
+
+            // Clear cart
+            cart = [];
+            updateCart();
+
+            closeCheckoutModal();
+            showToast('🎉 Order placed successfully!', 'success');
+
+            setTimeout(function() {
+                const trackingUrl = window.location.origin + '/track-order.html?order=' + orderData.order_number;
+                const paymentInfo = orderData.payment_method === 'online' ? 
+                    '\nPayment: ✅ Paid Online' : 
+                    '\nPayment: 💵 Cash on Delivery';
+                
+                const message = 'Order Confirmed!\n\nOrder ID: ' + orderData.order_number + 
+                    '\nTotal: ₹' + orderData.total_amount + 
+                    paymentInfo +
+                    '\n\nYour food will arrive in ' + orderData.estimated_time + '!' +
+                    '\n\nTrack your order:\n' + trackingUrl;
+                
+                alert(message);
+                
+                // Open tracking page
+                window.open(trackingUrl, '_blank');
+            }, 500);
+        }
+
+        // Check if online payment is enabled from admin settings
+        function isOnlinePaymentEnabled() {
+            const settings = JSON.parse(localStorage.getItem('paymentSettings') || '{"onlineEnabled": true}');
+            return settings.onlineEnabled;
+        }
+
+        // Get Razorpay key (test or live)
+        function getRazorpayKey() {
+            if (typeof CONFIG !== 'undefined' && CONFIG.RAZORPAY) {
+                // Try live key first, fallback to test key
+                return CONFIG.RAZORPAY.KEY_ID || CONFIG.RAZORPAY.TEST_KEY_ID;
+            }
+            // Fallback test key for demo
+            return 'rzp_test_1234567890';
+        }
+
+        // Update payment info when method changes
+        function updatePaymentInfo() {
+            const method = document.getElementById('paymentMethod').value;
+            const infoDiv = document.getElementById('paymentInfo');
+            
+            if (!method) {
+                infoDiv.innerHTML = '';
+                return;
+            }
+
+            if (method === 'online') {
+                if (!isOnlinePaymentEnabled()) {
+                    infoDiv.innerHTML = '<span style="color: var(--danger);">⚠️ Online payment is currently disabled by admin</span>';
+                    document.getElementById('paymentMethod').value = 'cod';
+                    showToast('Online payment disabled. Please use COD.', 'error');
+                    return;
+                }
+                infoDiv.innerHTML = '<span style="color: var(--success);">✅ Secure payment via Razorpay (UPI, Cards, Net Banking)</span>';
+            } else if (method === 'cod') {
+                infoDiv.innerHTML = '<span style="color: var(--info);">💵 Pay cash when your order arrives</span>';
+            }
+        }
+
+        function saveOrderToLocalStorage(orderData) {
+            const orders = JSON.parse(localStorage.getItem('orders') || '[]');
+            orders.push(orderData);
+            localStorage.setItem('orders', JSON.stringify(orders));
+            console.log('✅ Order saved to localStorage');
+        }
+
+        // ============================================
+        // LOCATION MODAL FUNCTIONS
+        // ============================================
+        let selectedLocation = null;
+
+        // Show location modal on page load (if not set)
+        function checkLocationOnLoad() {
+            const savedLocation = localStorage.getItem('userSelectedLocation');
+            if (!savedLocation) {
+                // First time user - show location modal
+                setTimeout(function() {
+                    showLocationModal();
+                }, 500);
+            } else {
+                // Location already set - show location bar
+                const location = JSON.parse(savedLocation);
+                showLocationBar(location);
+            }
+        }
+
+        function showLocationModal() {
+            document.getElementById('locationModal').classList.add('show');
+        }
+
+        function hideLocationModal() {
+            document.getElementById('locationModal').classList.remove('show');
+        }
+
+        function showLocationBar(location) {
+            document.getElementById('selectedLocationText').textContent = location.name;
+            document.getElementById('locationBar').style.display = 'block';
+            selectedLocation = location;
+        }
+
+        function changeLocation() {
+            showLocationModal();
+        }
+
+        // Detect current location using GPS
+        function detectLocation() {
+            const btn = event.target.closest('.location-btn');
+            btn.classList.add('loading');
+            
+            if (!navigator.geolocation) {
+                showToast('Geolocation not supported by your browser', 'error');
+                btn.classList.remove('loading');
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                async function(position) {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    
+                    userLocation = { lat: lat, lng: lng };
+                    
+                    // Try to get address name
+                    let locationName = 'Your Current Location';
+                    try {
+                        const address = await reverseGeocode(lat, lng);
+                        locationName = address.split(',')[0]; // First part of address
+                    } catch (error) {
+                        console.error('Geocoding error:', error);
+                    }
+                    
+                    const location = {
+                        name: locationName,
+                        lat: lat,
+                        lng: lng,
+                        type: 'gps'
+                    };
+                    
+                    saveLocation(location);
+                    btn.classList.remove('loading');
+                    hideLocationModal();
+                    showLocationBar(location);
+                    showToast('✅ Location detected successfully!', 'success');
+                    
+                    // Calculate delivery zone
+                    if (typeof calculateDeliveryZone === 'function') {
+                        calculateDeliveryZone();
+                    }
+                },
+                function(error) {
+                    btn.classList.remove('loading');
+                    let errorMsg = '';
+                    
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            errorMsg = 'Location permission denied. Please enable location access.';
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            errorMsg = 'Location information unavailable.';
+                            break;
+                        case error.TIMEOUT:
+                            errorMsg = 'Location request timed out.';
+                            break;
+                        default:
+                            errorMsg = 'Unknown error occurred.';
+                    }
+                    
+                    showToast(errorMsg, 'error');
+                }
+            );
+        }
+
+        // Search location by text
+        function searchLocation() {
+            const searchText = document.getElementById('locationSearch').value.trim();
+            
+            if (!searchText) {
+                showToast('Please enter a location to search', 'error');
+                return;
+            }
+            
+            // Check if it's a known location
+            const knownLocations = [
+                { name: 'Main Market, Pindwara', lat: 25.0333, lng: 73.0500 },
+                { name: 'Station Road, Pindwara', lat: 25.0350, lng: 73.0520 },
+                { name: 'Civil Lines, Pindwara', lat: 25.0380, lng: 73.0480 },
+                { name: 'Jhadoli', lat: 25.0500, lng: 73.0600 },
+                { name: 'Bus Stand Area, Pindwara', lat: 25.0320, lng: 73.0510 }
+            ];
+            
+            const found = knownLocations.find(function(loc) {
+                return loc.name.toLowerCase().includes(searchText.toLowerCase());
+            });
+            
+            if (found) {
+                selectLocation(found.name, found.lat, found.lng);
+            } else {
+                // Use approximate center of Pindwara
+                selectLocation(searchText + ', Pindwara', 25.0333, 73.0500);
+            }
+        }
+
+        // Select a specific location
+        function selectLocation(name, lat, lng) {
+            const location = {
+                name: name,
+                lat: lat,
+                lng: lng,
+                type: 'manual'
+            };
+            
+            userLocation = { lat: lat, lng: lng };
+            
+            saveLocation(location);
+            hideLocationModal();
+            showLocationBar(location);
+            showToast('📍 Location set to: ' + name, 'success');
+            
+            // Calculate delivery zone
+            if (typeof calculateDeliveryZone === 'function') {
+                setTimeout(function() {
+                    calculateDeliveryZone();
+                }, 500);
+            }
+        }
+
+        // Save location to localStorage
+        function saveLocation(location) {
+            localStorage.setItem('userSelectedLocation', JSON.stringify(location));
+            selectedLocation = location;
+        }
+
+        // Get saved location
+        function getSavedLocation() {
+            const saved = localStorage.getItem('userSelectedLocation');
+            return saved ? JSON.parse(saved) : null;
+        }
+
+        // ============================================
+        // VOICE SEARCH FEATURE
+        // ============================================
+        let isVoiceSearching = false;
+
+        function startVoiceSearch() {
+            if (typeof VoiceOrderService === 'undefined') {
+                showToast('Voice search not available. Please load utils.js', 'error');
+                return;
+            }
+
+            const voiceBtn = document.getElementById('voiceSearchBtn');
+            const searchInput = document.getElementById('searchInput');
+
+            if (isVoiceSearching) {
+                // Stop listening
+                VoiceOrderService.stopListening();
+                voiceBtn.textContent = '🎤';
+                voiceBtn.style.background = 'var(--secondary)';
+                isVoiceSearching = false;
+                return;
+            }
+
+            // Start listening
+            VoiceOrderService.startListening({
+                onStart: function() {
+                    isVoiceSearching = true;
+                    voiceBtn.textContent = '🔴';
+                    voiceBtn.style.background = 'var(--danger)';
+                    searchInput.placeholder = 'बोलिए... सुन रहा हूँ...';
+                    showToast('🎤 Listening... Speak now!', 'success');
+                },
+                
+                onResult: function(transcript, confidence) {
+                    searchInput.value = transcript;
+                    voiceBtn.textContent = '🎤';
+                    voiceBtn.style.background = 'var(--secondary)';
+                    searchInput.placeholder = 'Restaurant ya dish search karein...';
+                    isVoiceSearching = false;
+                    
+                    // Auto search
+                    searchFood();
+                    
+                    // Voice feedback
+                    if (typeof VoiceOrderService.speak === 'function') {
+                        VoiceOrderService.speak('ढूंढ रहा हूँ ' + transcript);
+                    }
+                    
+                    showToast('✅ Got it: ' + transcript, 'success');
+                },
+                
+                onError: function(error) {
+                    voiceBtn.textContent = '🎤';
+                    voiceBtn.style.background = 'var(--secondary)';
+                    searchInput.placeholder = 'Restaurant ya dish search karein...';
+                    isVoiceSearching = false;
+                    
+                    let errorMsg = 'Voice search error';
+                    if (error === 'no-speech') {
+                        errorMsg = 'कुछ सुनाई नहीं दिया। फिर से कोशिश करें।';
+                    } else if (error === 'not-allowed') {
+                        errorMsg = 'Microphone permission denied. Please allow in browser settings.';
+                    }
+                    
+                    showToast(errorMsg, 'error');
+                },
+                
+                onEnd: function() {
+                    voiceBtn.textContent = '🎤';
+                    voiceBtn.style.background = 'var(--secondary)';
+                    searchInput.placeholder = 'Restaurant ya dish search karein...';
+                    isVoiceSearching = false;
+                }
+            });
+        }
+
+        // Voice order from cart - quick add
+        function voiceAddToCart() {
+            if (typeof VoiceOrderService === 'undefined') {
+                showToast('Voice ordering not available', 'error');
+                return;
+            }
+
+            showToast('🎤 बोलिए क्या order करना है...', 'success');
+            
+            VoiceOrderService.startListening({
+                onResult: function(transcript) {
+                    // Parse voice command
+                    const matches = VoiceOrderService.parseVoiceOrder(transcript);
+                    
+                    if (matches.length === 0) {
+                        showToast('समझ नहीं आया। फिर से कोशिश करें।', 'error');
+                        return;
+                    }
+                    
+                    // Try to find and add items
+                    matches.forEach(function(match) {
+                        // Search in food items
+                        const food = foodItems.find(function(item) {
+                            return item.name.toLowerCase().includes(match.item);
+                        });
+                        
+                        if (food) {
+                            for (let i = 0; i < match.quantity; i++) {
+                                addToCart(food);
+                            }
+                            showToast(`✅ Added ${match.quantity} ${food.name} to cart!`, 'success');
+                        }
+                    });
+                }
+            });
+        }
+
+        // ============================================
+        // DELIVERY ZONE MANAGEMENT
+        // ============================================
+        let currentDeliveryZone = null;
+        let deliveryCharge = 20; // Default
+
+        function calculateDeliveryZone() {
+            if (typeof DeliveryZoneService === 'undefined') {
+                console.warn('DeliveryZoneService not loaded');
+                return;
+            }
+
+            if (!userLocation || !userLocation.lat || !userLocation.lng) {
+                console.log('No user location yet');
+                return;
+            }
+
+            // Calculate zone based on location
+            const zone = DeliveryZoneService.getZoneByLocation(userLocation.lat, userLocation.lng);
+            currentDeliveryZone = zone;
+
+            // Update UI
+            updateDeliveryZoneUI(zone);
+        }
+
+        function updateDeliveryZoneUI(zone) {
+            const zoneInfo = document.getElementById('deliveryZoneInfo');
+            const zoneName = document.getElementById('zoneName');
+            const zoneDistance = document.getElementById('zoneDistance');
+            const zoneTime = document.getElementById('zoneTime');
+            const deliveryChargeDisplay = document.getElementById('deliveryChargeDisplay');
+
+            if (!zone || !zone.available) {
+                // Out of delivery area
+                if (zoneInfo) zoneInfo.style.display = 'none';
+                showToast(zone ? zone.message : 'Unable to determine delivery zone', 'error');
+                return;
+            }
+
+            // Show zone info
+            if (zoneInfo) {
+                zoneInfo.style.display = 'block';
+                zoneName.textContent = zone.name;
+                zoneDistance.textContent = zone.distance + ' km';
+                zoneTime.textContent = zone.delivery_time;
+            }
+
+            // Update delivery charge
+            deliveryCharge = zone.delivery_charge;
+            if (deliveryChargeDisplay) {
+                deliveryChargeDisplay.textContent = '₹' + deliveryCharge;
+            }
+
+            // Recalculate total
+            updateCheckoutTotal();
+
+            console.log('Delivery Zone:', zone);
+        }
+
+        function updateCheckoutTotal() {
+            const subtotal = cart.reduce(function(sum, item) {
+                return sum + (item.price * item.quantity);
+            }, 0);
+
+            const total = subtotal + deliveryCharge;
+
+            document.getElementById('checkoutSubtotal').textContent = '₹' + subtotal;
+            document.getElementById('deliveryChargeDisplay').textContent = '₹' + deliveryCharge;
+            document.getElementById('checkoutTotal').textContent = '₹' + total;
+        }
+
+        // Hook into existing useCurrentLocation function
+        const originalUseCurrentLocation = window.useCurrentLocation;
+        if (typeof originalUseCurrentLocation === 'function') {
+            window.useCurrentLocation = async function() {
+                await originalUseCurrentLocation();
+                // After location is set, calculate zone
+                setTimeout(function() {
+                    calculateDeliveryZone();
+                }, 1000);
+            };
+        }
+
+        // ============================================
+        // UTILS
+        // ============================================
+        function showToast(message, type) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = 'toast ' + type + ' show';
+            setTimeout(function() {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // ============================================
+        // RATING SYSTEM
+        // ============================================
+        let currentRatingOrder = null;
+        let foodRatingValue = 0;
+        let deliveryRatingValue = 0;
+
+        function showRatingModal(orderNumber) {
+            currentRatingOrder = orderNumber;
+            document.getElementById('ratingOrderNumber').textContent = 'Order #' + orderNumber;
+            document.getElementById('ratingModal').classList.add('show');
+            
+            // Reset ratings
+            foodRatingValue = 0;
+            deliveryRatingValue = 0;
+            document.querySelectorAll('.star').forEach(function(star) {
+                star.classList.remove('active');
+                star.textContent = '☆';
+            });
+            document.getElementById('reviewText').value = '';
+        }
+
+        function closeRatingModal() {
+            document.getElementById('ratingModal').classList.remove('show');
+            currentRatingOrder = null;
+        }
+
+        function setRating(type, value) {
+            if (type === 'food') {
+                foodRatingValue = value;
+                const stars = document.querySelectorAll('#foodRating .star');
+                stars.forEach(function(star, index) {
+                    if (index < value) {
+                        star.classList.add('active');
+                        star.textContent = '★';
+                    } else {
+                        star.classList.remove('active');
+                        star.textContent = '☆';
+                    }
+                });
+            } else if (type === 'delivery') {
+                deliveryRatingValue = value;
+                const stars = document.querySelectorAll('#deliveryRating .star');
+                stars.forEach(function(star, index) {
+                    if (index < value) {
+                        star.classList.add('active');
+                        star.textContent = '★';
+                    } else {
+                        star.classList.remove('active');
+                        star.textContent = '☆';
+                    }
+                });
+            }
+        }
+
+        function submitRating() {
+            if (foodRatingValue === 0 || deliveryRatingValue === 0) {
+                showToast('Please rate both food and delivery service', 'error');
+                return;
+            }
+
+            const ratingData = {
+                order_number: currentRatingOrder,
+                user_id: currentUser.id,
+                user_name: currentUser.name,
+                food_rating: foodRatingValue,
+                delivery_rating: deliveryRatingValue,
+                review: document.getElementById('reviewText').value,
+                created_at: new Date().toISOString()
+            };
+
+            // Save rating to localStorage
+            const ratings = JSON.parse(localStorage.getItem('ratings') || '[]');
+            ratings.push(ratingData);
+            localStorage.setItem('ratings', JSON.stringify(ratings));
+
+            // Update order with rating
+            const localOrders = localStorage.getItem('orders');
+            if (localOrders) {
+                let orders = JSON.parse(localOrders);
+                const index = orders.findIndex(function(o) { return o.order_number === currentRatingOrder; });
+                if (index !== -1) {
+                    orders[index].rated = true;
+                    orders[index].food_rating = foodRatingValue;
+                    orders[index].delivery_rating = deliveryRatingValue;
+                    localStorage.setItem('orders', JSON.stringify(orders));
+                }
+            }
+
+            closeRatingModal();
+            showToast('⭐ Thank you for your feedback!', 'success');
+        }
+    </script>
+</body>
+</html>
