@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Khaana Express Logo Generator</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            padding: 20px;
+            background: #f0f0f0;
+        }
+        .logo-container {
+            margin: 20px auto;
+            display: inline-block;
+        }
+        canvas {
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        button {
+            margin: 10px;
+            padding: 15px 30px;
+            font-size: 16px;
+            font-weight: bold;
+            background: #ff6b6b;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #ee5a52;
+        }
+        .info {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px auto;
+            max-width: 600px;
+            text-align: left;
+        }
+    </style>
+</head>
+<body>
+    <h1>🍔 Khaana Express Logo Generator</h1>
+    <p>Click button to generate logo, then right-click and "Save Image As"</p>
+    
+    <div class="logo-container">
+        <canvas id="logoCanvas" width="512" height="512"></canvas>
+    </div>
+    
+    <div>
+        <button onclick="generateLogo(512)">Generate 512x512 (Main Logo)</button>
+        <button onclick="generateLogo(192)">Generate 192x192</button>
+        <button onclick="generateLogo(144)">Generate 144x144</button>
+        <button onclick="generateLogo(72)">Generate 72x72</button>
+    </div>
+
+    <div class="info">
+        <h3>📋 Instructions:</h3>
+        <ol>
+            <li>Click "Generate 512x512" button</li>
+            <li>Right-click on the logo</li>
+            <li>Select "Save Image As..."</li>
+            <li>Save as: <b>icon-512x512.png</b></li>
+            <li>Repeat for other sizes (192, 144, 72)</li>
+            <li>Upload all PNG files to your website folder</li>
+        </ol>
+        
+        <h3>🎨 Logo Design:</h3>
+        <p>
+            <b>Colors:</b> Red gradient background<br>
+            <b>Icon:</b> Food emoji (🍔)<br>
+            <b>Text:</b> "KE" (Khaana Express)<br>
+            <b>Style:</b> Modern, rounded, professional
+        </p>
+    </div>
+
+    <script>
+        function generateLogo(size) {
+            const canvas = document.getElementById('logoCanvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+
+            // Gradient background
+            const gradient = ctx.createLinearGradient(0, 0, size, size);
+            gradient.addColorStop(0, '#ff6b6b');
+            gradient.addColorStop(1, '#4ecdc4');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, size, size);
+
+            // Add rounded corners effect
+            ctx.globalCompositeOperation = 'destination-in';
+            ctx.beginPath();
+            const cornerRadius = size * 0.15;
+            ctx.roundRect(0, 0, size, size, cornerRadius);
+            ctx.fill();
+            ctx.globalCompositeOperation = 'source-over';
+
+            // Food emoji (if size is large enough)
+            if (size >= 144) {
+                ctx.font = `${size * 0.35}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('🍔', size / 2, size * 0.38);
+            }
+
+            // Text "KE"
+            ctx.fillStyle = 'white';
+            ctx.font = `bold ${size * 0.22}px Arial`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('KE', size / 2, size * 0.7);
+
+            // Subtitle (only on large sizes)
+            if (size >= 192) {
+                ctx.font = `${size * 0.08}px Arial`;
+                ctx.fillText('Food Delivery', size / 2, size * 0.88);
+            }
+
+            alert('Logo generated! Right-click and "Save Image As: icon-' + size + 'x' + size + '.png"');
+        }
+
+        // Auto-generate on load
+        window.onload = function() {
+            generateLogo(512);
+        };
+
+        // Polyfill for roundRect (for older browsers)
+        if (!CanvasRenderingContext2D.prototype.roundRect) {
+            CanvasRenderingContext2D.prototype.roundRect = function(x, y, width, height, radius) {
+                this.moveTo(x + radius, y);
+                this.lineTo(x + width - radius, y);
+                this.quadraticCurveTo(x + width, y, x + width, y + radius);
+                this.lineTo(x + width, y + height - radius);
+                this.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+                this.lineTo(x + radius, y + height);
+                this.quadraticCurveTo(x, y + height, x, y + height - radius);
+                this.lineTo(x, y + radius);
+                this.quadraticCurveTo(x, y, x + radius, y);
+                this.closePath();
+            };
+        }
+    </script>
+</body>
+</html>

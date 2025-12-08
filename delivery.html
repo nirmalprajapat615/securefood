@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Delivery Portal - Khaana Express</title>
+    
+    <!-- Load Secure Config -->
+    <script src="config-secure.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #ff6b6b;
+            --secondary: #4ecdc4;
+            --success: #00b894;
+            --warning: #fdcb6e;
+            --danger: #d63031;
+            --dark: #2d3436;
+            --light: #f8f9fa;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            min-height: 100vh;
+            color: var(--dark);
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 12px 5%;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .logo {
+            font-size: 20px;
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        .header-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .online-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--success);
+            color: white;
+            padding: 6px 15px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .online-dot {
+            width: 10px;
+            height: 10px;
+            background: white;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .delivery-name {
+            font-weight: 600;
+            color: var(--dark);
+        }
+
+        .logout-btn {
+            background: var(--danger);
+            color: white;
+            padding: 8px 16px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 15px auto;
+            padding: 0 5%;
+        }
+
+        /* Login Screen */
+        .login-screen {
+            max-width: 450px;
+            margin: 50px auto;
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+
+        .login-screen h2 {
+            text-align: center;
+            color: var(--primary);
+            margin-bottom: 10px;
+        }
+
+        .login-screen p {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+        }
+
+        .input-group {
+            position: relative;
+            margin-bottom: 20px;
+        }
+
+        .input-icon {
+            position: absolute;
+            left: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 20px;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 15px 15px 15px 50px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .btn {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 10px;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #ee5a52;
+        }
+
+        .btn-secondary {
+            background: var(--secondary);
+            color: white;
+        }
+
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+
+        .otp-info {
+            background: #e7f3ff;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            color: #0c5460;
+        }
+
+        .login-method-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .method-btn {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #ddd;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .method-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .method-btn.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Dashboard */
+        .dashboard {
+            display: none;
+        }
+
+        .dashboard.active {
+            display: block;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .stat-icon {
+            font-size: 32px;
+            margin-bottom: 8px;
+        }
+
+        .stat-number {
+            font-size: 26px;
+            font-weight: bold;
+            color: var(--primary);
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            color: #666;
+            font-size: 13px;
+        }
+
+        .orders-section {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid var(--light);
+        }
+
+        .section-header h3 {
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .badge-count {
+            background: var(--primary);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 12px;
+        }
+
+        .order-card {
+            background: var(--light);
+            padding: 18px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            border-left: 4px solid var(--warning);
+            transition: all 0.3s;
+        }
+
+        .order-card:hover {
+            box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+            transform: translateY(-2px);
+        }
+
+        .order-card.new {
+            border-left-color: var(--warning);
+            animation: newOrder 1s ease-in-out;
+        }
+
+        @keyframes newOrder {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+
+        .order-card.accepted {
+            border-left-color: var(--secondary);
+        }
+
+        .order-card.picked {
+            border-left-color: var(--primary);
+        }
+
+        .order-card.completed {
+            border-left-color: var(--success);
+        }
+
+        .order-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .order-number {
+            font-size: 16px;
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        .order-amount {
+            font-size: 18px;
+            font-weight: bold;
+            color: var(--success);
+        }
+
+        .order-details {
+            margin-bottom: 12px;
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            font-size: 14px;
+        }
+
+        .detail-label {
+            color: #666;
+        }
+
+        .detail-value {
+            font-weight: 600;
+        }
+
+        .order-items {
+            background: white;
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 12px;
+            font-size: 13px;
+        }
+
+        .order-items strong {
+            display: block;
+            margin-bottom: 5px;
+            color: var(--dark);
+        }
+
+        .item-list {
+            color: #666;
+            line-height: 1.6;
+        }
+
+        .order-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .action-btn {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+
+        .action-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 3px 10px rgba(0,0,0,0.2);
+        }
+
+        .accept-btn {
+            background: var(--success);
+            color: white;
+        }
+
+        .reject-btn {
+            background: var(--danger);
+            color: white;
+        }
+
+        .call-btn {
+            background: var(--primary);
+            color: white;
+        }
+
+        .navigate-btn {
+            background: var(--secondary);
+            color: white;
+        }
+
+        .pickup-btn {
+            background: var(--warning);
+            color: var(--dark);
+        }
+
+        .complete-btn {
+            background: var(--success);
+            color: white;
+        }
+
+        .timer {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            background: var(--warning);
+            color: var(--dark);
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .timer.urgent {
+            background: var(--danger);
+            color: white;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .distance-info {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            color: var(--secondary);
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 50px 20px;
+            color: #666;
+        }
+
+        .empty-state-icon {
+            font-size: 60px;
+            margin-bottom: 15px;
+            opacity: 0.5;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Earnings Summary */
+        .earnings-card {
+            background: linear-gradient(135deg, var(--success), var(--secondary));
+            color: white;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.15);
+        }
+
+        .earnings-header {
+            font-size: 14px;
+            margin-bottom: 10px;
+            opacity: 0.9;
+        }
+
+        .earnings-amount {
+            font-size: 36px;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+
+        .earnings-details {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+        }
+
+        .earnings-detail {
+            text-align: center;
+        }
+
+        .earnings-detail-value {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 3px;
+        }
+
+        .earnings-detail-label {
+            font-size: 11px;
+            opacity: 0.8;
+        }
+
+        /* Performance Badge */
+        .performance-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: white;
+            padding: 4px 10px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .performance-badge.gold {
+            background: #ffd700;
+            color: #000;
+        }
+
+        .performance-badge.silver {
+            background: #c0c0c0;
+            color: #000;
+        }
+
+        .performance-badge.bronze {
+            background: #cd7f32;
+            color: white;
+        }
+
+        /* Refresh Button */
+        .refresh-btn {
+            background: var(--secondary);
+            color: white;
+            padding: 8px 16px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        /* Order Status Timeline */
+        .status-timeline {
+            display: flex;
+            justify-content: space-between;
+            margin: 15px 0;
+            padding: 10px;
+            background: white;
+            border-radius: 8px;
+        }
+
+        .status-step {
+            text-align: center;
+            flex: 1;
+        }
+
+        .status-icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: #ddd;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 5px;
+            font-size: 14px;
+        }
+
+        .status-step.completed .status-icon {
+            background: var(--success);
+            color: white;
+        }
+
+        .status-step.active .status-icon {
+            background: var(--primary);
+            color: white;
+            animation: pulse 2s infinite;
+        }
+
+        .status-label {
+            font-size: 10px;
+            color: #666;
+        }
+
+        @media (max-width: 768px) {
+            .header-content {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .header-info {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .order-actions {
+                flex-wrap: wrap;
+            }
+
+            .action-btn {
+                min-width: calc(50% - 4px);
+            }
+
+            .earnings-details {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 10px;
+            }
+
+            .logo {
+                font-size: 18px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header">
+        <div class="header-content">
+            <div class="logo">🛵 Khaana Express</div>
+            <div class="header-info">
+                <div class="online-status" id="onlineStatus">
+                    <div class="online-dot"></div>
+                    <span>Online</span>
+                </div>
+                <span class="delivery-name" id="deliveryName">Delivery Partner</span>
+                <button class="logout-btn hidden" id="logoutBtn" onclick="logout()">Logout</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Login Screen -->
+    <div class="login-screen" id="loginScreen">
+        <h2>🛵 Delivery Partner Login</h2>
+        <p>Login karein aur deliveries start karein</p>
+
+        <!-- Login Method Selector -->
+        <div class="login-method-selector">
+            <button class="method-btn active" onclick="selectLoginMethod('email')" id="emailMethodBtn">
+                📧 Email OTP
+            </button>
+            <button class="method-btn disabled" onclick="selectLoginMethod('mobile')" id="mobileMethodBtn" disabled>
+                📱 SMS OTP 🔒
+            </button>
+        </div>
+
+        <!-- Login Form -->
+        <div id="loginForm">
+            <!-- EMAIL INPUT -->
+            <div class="input-group" id="emailInput">
+                <span class="input-icon">📧</span>
+                <input type="email" id="deliveryEmail" placeholder="Email Address" required>
+            </div>
+
+            <!-- MOBILE INPUT (Hidden) -->
+            <div class="input-group hidden" id="mobileInput">
+                <span class="input-icon">📱</span>
+                <input type="tel" id="deliveryMobile" placeholder="Mobile Number" maxlength="10">
+            </div>
+
+            <button class="btn btn-primary" onclick="sendOTP()" id="sendOTPBtn">
+                Send OTP
+            </button>
+        </div>
+
+        <!-- OTP Form -->
+        <div id="otpForm" class="hidden">
+            <div class="otp-info" id="otpSentMessage">
+                ✅ OTP aapke email par send kar diya hai!
+            </div>
+
+            <div class="input-group">
+                <span class="input-icon">🔢</span>
+                <input type="text" id="otpCode" placeholder="6-digit OTP" maxlength="6" required>
+            </div>
+
+            <button class="btn btn-success" onclick="verifyOTP()">
+                Verify & Login
+            </button>
+
+            <button class="btn btn-secondary" onclick="resendOTP()">
+                Resend OTP
+            </button>
+
+            <button class="btn" onclick="backToLogin()" style="background: #ddd; color: #666;">
+                ← Back
+            </button>
+        </div>
+    </div>
+
+    <!-- Dashboard -->
+    <div class="dashboard" id="dashboard">
+        <div class="container">
+            <!-- Earnings Card -->
+            <div class="earnings-card">
+                <div class="earnings-header">Aaj Ki Kamai</div>
+                <div class="earnings-amount" id="todayEarnings">₹0</div>
+                <div class="earnings-details">
+                    <div class="earnings-detail">
+                        <div class="earnings-detail-value" id="todayDeliveries">0</div>
+                        <div class="earnings-detail-label">Deliveries</div>
+                    </div>
+                    <div class="earnings-detail">
+                        <div class="earnings-detail-value" id="avgEarnings">₹0</div>
+                        <div class="earnings-detail-label">Avg/Order</div>
+                    </div>
+                    <div class="earnings-detail">
+                        <div class="earnings-detail-value" id="deliveryRating">⭐ 5.0</div>
+                        <div class="earnings-detail-label">Rating</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stats Grid -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">📦</div>
+                    <div class="stat-number" id="totalOrders">0</div>
+                    <div class="stat-label">Total Orders</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">✅</div>
+                    <div class="stat-number" id="completedOrders">0</div>
+                    <div class="stat-label">Completed</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">💰</div>
+                    <div class="stat-number" id="totalEarnings">₹0</div>
+                    <div class="stat-label">Total Earned</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🎯</div>
+                    <div class="stat-number" id="successRate">100%</div>
+                    <div class="stat-label">Success Rate</div>
+                </div>
+            </div>
+
+            <!-- New Orders -->
+            <div class="orders-section">
+                <div class="section-header">
+                    <h3>
+                        🆕 Naye Orders
+                        <span class="badge-count" id="newOrdersCount">0</span>
+                    </h3>
+                    <button class="refresh-btn" onclick="refreshOrders()">
+                        🔄 Refresh
+                    </button>
+                </div>
+                <div id="newOrdersList">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                        <p>Orders load ho rahe hain...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Active Orders -->
+            <div class="orders-section">
+                <div class="section-header">
+                    <h3>
+                        🚀 Active Deliveries
+                        <span class="badge-count" id="activeOrdersCount">0</span>
+                    </h3>
+                </div>
+                <div id="activeOrdersList">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📭</div>
+                        <p>Koi active delivery nahi hai</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Completed Today -->
+            <div class="orders-section">
+                <div class="section-header">
+                    <h3>
+                        ✅ Aaj Completed
+                        <span class="badge-count" id="completedTodayCount">0</span>
+                    </h3>
+                </div>
+                <div id="completedOrdersList">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📋</div>
+                        <p>Aaj koi delivery complete nahi hui</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 🔒 SECURE JAVASCRIPT -->
+    <script>
+        // ============================================
+        // GLOBAL VARIABLES
+        // ============================================
+        let currentLoginMethod = 'email';
+        let deliveryBoyData = null;
+        let currentIdentifier = null;
+        let orders = {
+            new: [],
+            active: [],
+            completed: []
+        };
+        let stats = {
+            todayDeliveries: 0,
+            todayEarnings: 0,
+            totalOrders: 0,
+            completedOrders: 0,
+            totalEarnings: 0,
+            rating: 5.0,
+            successRate: 100
+        };
+        let refreshInterval = null;
+
+        // ============================================
+        // INITIALIZATION
+        // ============================================
+        async function initializeApp() {
+            try {
+                // Wait for config to load
+                if (typeof window.API === 'undefined' || typeof window.CONFIG === 'undefined') {
+                    console.log('⏳ Waiting for config...');
+                    setTimeout(initializeApp, 100);
+                    return;
+                }
+
+                console.log('✅ Config loaded');
+                checkExistingSession();
+
+            } catch (error) {
+                console.error('❌ Initialization error:', error);
+                alert('Initialization failed. Please refresh.');
+            }
+        }
+
+        window.addEventListener('load', function() {
+            setTimeout(initializeApp, 100);
+        });
+
+        // ============================================
+        // SESSION MANAGEMENT
+        // ============================================
+        function checkExistingSession() {
+            const token = sessionStorage.getItem('auth_token');
+            if (!token) {
+                showLogin();
+                return;
+            }
+
+            const savedData = sessionStorage.getItem('deliveryBoyData');
+            if (savedData) {
+                try {
+                    deliveryBoyData = JSON.parse(savedData);
+                    
+                    if (deliveryBoyData && deliveryBoyData.role === 'delivery') {
+                        showDashboard();
+                        return;
+                    }
+                } catch (error) {
+                    console.error('Session restore error:', error);
+                }
+            }
+
+            sessionStorage.clear();
+            showLogin();
+        }
+
+        function showLogin() {
+            document.getElementById('loginScreen').style.display = 'block';
+            document.getElementById('dashboard').classList.remove('active');
+            document.getElementById('logoutBtn').classList.add('hidden');
+        }
+
+        function showDashboard() {
+            document.getElementById('loginScreen').style.display = 'none';
+            document.getElementById('dashboard').classList.add('active');
+            document.getElementById('logoutBtn').classList.remove('hidden');
+            
+            // Update delivery name
+            const name = deliveryBoyData.name || deliveryBoyData.email.split('@')[0];
+            document.getElementById('deliveryName').textContent = name;
+            
+            loadDashboardData();
+        }
+
+        // ============================================
+        // LOGIN METHOD
+        // ============================================
+        function selectLoginMethod(method) {
+            if (method === 'mobile') {
+                alert('📱 SMS OTP coming soon!\n\n💡 Please use Email OTP.');
+                return;
+            }
+
+            currentLoginMethod = method;
+            document.getElementById('emailMethodBtn').classList.toggle('active', method === 'email');
+            document.getElementById('mobileMethodBtn').classList.toggle('active', method === 'mobile');
+            document.getElementById('emailInput').classList.toggle('hidden', method !== 'email');
+            document.getElementById('mobileInput').classList.toggle('hidden', method !== 'mobile');
+        }
+
+        // ============================================
+        // SEND OTP
+        // ============================================
+        async function sendOTP() {
+            try {
+                const sendBtn = document.getElementById('sendOTPBtn');
+                sendBtn.disabled = true;
+                sendBtn.textContent = 'Sending...';
+
+                let identifier = '';
+                
+                if (currentLoginMethod === 'email') {
+                    identifier = document.getElementById('deliveryEmail').value.trim();
+                    
+                    if (!isValidEmail(identifier)) {
+                        alert('❌ Valid email enter karein');
+                        sendBtn.disabled = false;
+                        sendBtn.textContent = 'Send OTP';
+                        return;
+                    }
+                } else {
+                    identifier = document.getElementById('deliveryMobile').value.trim();
+                    
+                    if (!isValidPhone(identifier)) {
+                        alert('❌ Valid 10-digit mobile number enter karein');
+                        sendBtn.disabled = false;
+                        sendBtn.textContent = 'Send OTP';
+                        return;
+                    }
+                }
+
+                currentIdentifier = sanitizeInput(identifier);
+
+                const requestData = {
+                    type: 'delivery'
+                };
+
+                if (currentLoginMethod === 'email') {
+                    requestData.email = currentIdentifier;
+                } else {
+                    requestData.mobile = currentIdentifier;
+                }
+
+                const response = await window.API.post('/auth/send-otp', requestData);
+
+                if (response.success) {
+                    document.getElementById('loginForm').classList.add('hidden');
+                    document.getElementById('otpForm').classList.remove('hidden');
+                    
+                    const message = `✅ OTP ${currentIdentifier} par send ho gaya hai`;
+                    document.getElementById('otpSentMessage').textContent = message;
+                    
+                    alert(message + '\n\n💡 Email check karein (spam folder bhi)');
+                } else {
+                    throw new Error(response.error || 'OTP send failed');
+                }
+
+            } catch (error) {
+                console.error('Send OTP error:', error);
+                alert('❌ OTP send nahi hua: ' + error.message);
+            } finally {
+                const sendBtn = document.getElementById('sendOTPBtn');
+                sendBtn.disabled = false;
+                sendBtn.textContent = 'Send OTP';
+            }
+        }
+
+        // ============================================
+        // VERIFY OTP
+        // ============================================
+        async function verifyOTP() {
+            try {
+                const otpCode = document.getElementById('otpCode').value.trim();
+
+                if (!isValidOTP(otpCode)) {
+                    alert('❌ Valid 6-digit OTP enter karein');
+                    return;
+                }
+
+                const requestData = {
+                    otp: sanitizeInput(otpCode),
+                    type: 'delivery'
+                };
+
+                if (currentLoginMethod === 'email') {
+                    requestData.email = currentIdentifier;
+                } else {
+                    requestData.mobile = currentIdentifier;
+                }
+
+                const response = await window.API.post('/auth/verify-otp', requestData);
+
+                if (response.success && response.token) {
+                    if (response.user && response.user.role === 'delivery') {
+                        deliveryBoyData = response.user;
+                        sessionStorage.setItem('auth_token', response.token);
+                        sessionStorage.setItem('deliveryBoyData', JSON.stringify(deliveryBoyData));
+                        
+                        alert('✅ Login successful! Welcome!');
+                        showDashboard();
+                    } else {
+                        throw new Error('Not a delivery account');
+                    }
+                } else {
+                    throw new Error(response.error || 'Invalid OTP');
+                }
+
+            } catch (error) {
+                console.error('Verify OTP error:', error);
+                alert('❌ Verification failed: ' + error.message);
+            }
+        }
+
+        async function resendOTP() {
+            await sendOTP();
+        }
+
+        function backToLogin() {
+            document.getElementById('loginForm').classList.remove('hidden');
+            document.getElementById('otpForm').classList.add('hidden');
+            document.getElementById('otpCode').value = '';
+        }
+
+        function logout() {
+            if (confirm('Logout karna chahte hain?')) {
+                sessionStorage.clear();
+                deliveryBoyData = null;
+                if (refreshInterval) clearInterval(refreshInterval);
+                showLogin();
+                
+                document.getElementById('deliveryEmail').value = '';
+                document.getElementById('deliveryMobile').value = '';
+                document.getElementById('otpCode').value = '';
+                backToLogin();
+            }
+        }
+
+        // ============================================
+        // DASHBOARD
+        // ============================================
+        async function loadDashboardData() {
+            loadStats();
+            await refreshOrders();
+            
+            // Auto-refresh every 30 seconds
+            if (refreshInterval) clearInterval(refreshInterval);
+            refreshInterval = setInterval(refreshOrders, 30000);
+        }
+
+        function loadStats() {
+            // Load from localStorage
+            const savedOrders = localStorage.getItem('orders');
+            if (savedOrders) {
+                try {
+                    const allOrders = JSON.parse(savedOrders);
+                    const deliveryId = deliveryBoyData.id;
+                    
+                    // Filter delivery boy's orders
+                    const myOrders = allOrders.filter(o => o.delivery_boy_id === deliveryId);
+                    
+                    // Calculate stats
+                    const today = new Date().toDateString();
+                    const todayOrders = myOrders.filter(o => new Date(o.created_at).toDateString() === today);
+                    const completedToday = todayOrders.filter(o => o.status === 'delivered');
+                    const allCompleted = myOrders.filter(o => o.status === 'delivered');
+                    
+                    stats.todayDeliveries = completedToday.length;
+                    stats.todayEarnings = completedToday.reduce((sum, o) => sum + (o.delivery_fee || 30), 0);
+                    stats.totalOrders = myOrders.length;
+                    stats.completedOrders = allCompleted.length;
+                    stats.totalEarnings = allCompleted.reduce((sum, o) => sum + (o.delivery_fee || 30), 0);
+                    stats.successRate = myOrders.length > 0 ? ((allCompleted.length / myOrders.length) * 100).toFixed(0) : 100;
+                    
+                    updateStatsUI();
+                } catch (error) {
+                    console.error('Stats load error:', error);
+                }
+            }
+        }
+
+        function updateStatsUI() {
+            document.getElementById('todayEarnings').textContent = '₹' + stats.todayEarnings;
+            document.getElementById('todayDeliveries').textContent = stats.todayDeliveries;
+            document.getElementById('avgEarnings').textContent = stats.todayDeliveries > 0 
+                ? '₹' + (stats.todayEarnings / stats.todayDeliveries).toFixed(0) 
+                : '₹0';
+            document.getElementById('deliveryRating').textContent = '⭐ ' + stats.rating.toFixed(1);
+            
+            document.getElementById('totalOrders').textContent = stats.totalOrders;
+            document.getElementById('completedOrders').textContent = stats.completedOrders;
+            document.getElementById('totalEarnings').textContent = '₹' + stats.totalEarnings;
+            document.getElementById('successRate').textContent = stats.successRate + '%';
+        }
+
+        async function refreshOrders() {
+            console.log('🔄 Refreshing orders...');
+            
+            try {
+                // Load from localStorage (in production, this would be API call)
+                const savedOrders = localStorage.getItem('orders');
+                if (savedOrders) {
+                    const allOrders = JSON.parse(savedOrders);
+                    const deliveryId = deliveryBoyData.id;
+                    
+                    // Filter orders
+                    orders.new = allOrders.filter(o => 
+                        o.status === 'confirmed' && !o.delivery_boy_id
+                    );
+                    
+                    orders.active = allOrders.filter(o => 
+                        o.delivery_boy_id === deliveryId && 
+                        ['out_for_delivery', 'preparing'].includes(o.status)
+                    );
+                    
+                    const today = new Date().toDateString();
+                    orders.completed = allOrders.filter(o => 
+                        o.delivery_boy_id === deliveryId && 
+                        o.status === 'delivered' &&
+                        new Date(o.created_at).toDateString() === today
+                    );
+                }
+                
+                displayOrders();
+                
+            } catch (error) {
+                console.error('Refresh error:', error);
+                displayEmptyStates();
+            }
+        }
+
+        function displayOrders() {
+            displayNewOrders();
+            displayActiveOrders();
+            displayCompletedOrders();
+        }
+
+        function displayNewOrders() {
+            const container = document.getElementById('newOrdersList');
+            const countBadge = document.getElementById('newOrdersCount');
+            countBadge.textContent = orders.new.length;
+            
+            if (orders.new.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📭</div>
+                        <p>Abhi koi naya order nahi hai</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = orders.new.map(order => `
+                <div class="order-card new">
+                    <div class="order-header">
+                        <div class="order-number">#${order.order_number}</div>
+                        <div class="order-amount">₹${order.total_amount}</div>
+                    </div>
+                    
+                    <div class="order-items">
+                        <strong>📦 Items:</strong>
+                        <div class="item-list">${formatOrderItems(order.items)}</div>
+                    </div>
+                    
+                    <div class="order-details">
+                        <div class="detail-row">
+                            <span class="detail-label">👤 Customer:</span>
+                            <span class="detail-value">${order.user_name}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">📞 Phone:</span>
+                            <span class="detail-value">${order.user_mobile || order.contact_number}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">📍 Address:</span>
+                            <span class="detail-value">${order.delivery_address || order.user_address}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">💰 Delivery Fee:</span>
+                            <span class="detail-value">₹${order.delivery_fee || 30}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="order-actions">
+                        <button class="action-btn accept-btn" onclick="acceptOrder('${order.id}')">
+                            ✅ Accept
+                        </button>
+                        <button class="action-btn reject-btn" onclick="rejectOrder('${order.id}')">
+                            ❌ Reject
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function displayActiveOrders() {
+            const container = document.getElementById('activeOrdersList');
+            const countBadge = document.getElementById('activeOrdersCount');
+            countBadge.textContent = orders.active.length;
+            
+            if (orders.active.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📭</div>
+                        <p>Koi active delivery nahi hai</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = orders.active.map(order => `
+                <div class="order-card accepted">
+                    <div class="order-header">
+                        <div class="order-number">#${order.order_number}</div>
+                        <div class="order-amount">₹${order.total_amount}</div>
+                    </div>
+                    
+                    <div class="status-timeline">
+                        <div class="status-step completed">
+                            <div class="status-icon">✓</div>
+                            <div class="status-label">Accepted</div>
+                        </div>
+                        <div class="status-step ${order.status === 'out_for_delivery' ? 'active' : ''}">
+                            <div class="status-icon">🛵</div>
+                            <div class="status-label">Delivering</div>
+                        </div>
+                        <div class="status-step">
+                            <div class="status-icon">✓</div>
+                            <div class="status-label">Delivered</div>
+                        </div>
+                    </div>
+                    
+                    <div class="order-items">
+                        <strong>📦 Items:</strong>
+                        <div class="item-list">${formatOrderItems(order.items)}</div>
+                    </div>
+                    
+                    <div class="order-details">
+                        <div class="detail-row">
+                            <span class="detail-label">👤 Customer:</span>
+                            <span class="detail-value">${order.user_name}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">📞 Phone:</span>
+                            <span class="detail-value">${order.user_mobile || order.contact_number}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">📍 Address:</span>
+                            <span class="detail-value">${order.delivery_address || order.user_address}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="order-actions">
+                        <button class="action-btn call-btn" onclick="callCustomer('${order.user_mobile || order.contact_number}')">
+                            📞 Call
+                        </button>
+                        <button class="action-btn navigate-btn" onclick="navigateToCustomer('${order.delivery_address || order.user_address}')">
+                            🗺️ Navigate
+                        </button>
+                        ${order.status !== 'out_for_delivery' ? 
+                            `<button class="action-btn pickup-btn" onclick="markPickedUp('${order.id}')">
+                                📦 Picked Up
+                            </button>` : 
+                            `<button class="action-btn complete-btn" onclick="markDelivered('${order.id}')">
+                                ✅ Delivered
+                            </button>`
+                        }
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function displayCompletedOrders() {
+            const container = document.getElementById('completedOrdersList');
+            const countBadge = document.getElementById('completedTodayCount');
+            countBadge.textContent = orders.completed.length;
+            
+            if (orders.completed.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📋</div>
+                        <p>Aaj koi delivery complete nahi hui</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = orders.completed.map(order => `
+                <div class="order-card completed">
+                    <div class="order-header">
+                        <div class="order-number">#${order.order_number}</div>
+                        <div class="order-amount">₹${order.total_amount}</div>
+                    </div>
+                    
+                    <div class="order-details">
+                        <div class="detail-row">
+                            <span class="detail-label">👤 Customer:</span>
+                            <span class="detail-value">${order.user_name}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">💰 Delivery Fee:</span>
+                            <span class="detail-value">₹${order.delivery_fee || 30}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">⏱️ Time:</span>
+                            <span class="detail-value">${formatTime(order.delivered_at || order.updated_at)}</span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function displayEmptyStates() {
+            document.getElementById('newOrdersList').innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-state-icon">📭</div>
+                    <p>Abhi koi naya order nahi hai</p>
+                </div>
+            `;
+            
+            document.getElementById('activeOrdersList').innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-state-icon">📭</div>
+                    <p>Koi active delivery nahi hai</p>
+                </div>
+            `;
+            
+            document.getElementById('completedOrdersList').innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-state-icon">📋</div>
+                    <p>Aaj koi delivery complete nahi hui</p>
+                </div>
+            `;
+        }
+
+        // ============================================
+        // ORDER ACTIONS
+        // ============================================
+        function acceptOrder(orderId) {
+            if (confirm('Order accept karna chahte hain?')) {
+                try {
+                    const savedOrders = localStorage.getItem('orders');
+                    if (savedOrders) {
+                        let allOrders = JSON.parse(savedOrders);
+                        const orderIndex = allOrders.findIndex(o => o.id === orderId);
+                        
+                        if (orderIndex !== -1) {
+                            allOrders[orderIndex].status = 'preparing';
+                            allOrders[orderIndex].delivery_boy_id = deliveryBoyData.id;
+                            allOrders[orderIndex].accepted_at = new Date().toISOString();
+                            
+                            localStorage.setItem('orders', JSON.stringify(allOrders));
+                            
+                            alert('✅ Order accepted! Prepare karne ke baad "Picked Up" press karein.');
+                            refreshOrders();
+                            loadStats();
+                        }
+                    }
+                } catch (error) {
+                    console.error('Accept error:', error);
+                    alert('❌ Error: ' + error.message);
+                }
+            }
+        }
+
+        function rejectOrder(orderId) {
+            if (confirm('Order reject karna chahte hain?')) {
+                alert('Order rejected');
+                refreshOrders();
+            }
+        }
+
+        function markPickedUp(orderId) {
+            if (confirm('Order pickup ho gaya hai?')) {
+                try {
+                    const savedOrders = localStorage.getItem('orders');
+                    if (savedOrders) {
+                        let allOrders = JSON.parse(savedOrders);
+                        const orderIndex = allOrders.findIndex(o => o.id === orderId);
+                        
+                        if (orderIndex !== -1) {
+                            allOrders[orderIndex].status = 'out_for_delivery';
+                            allOrders[orderIndex].picked_at = new Date().toISOString();
+                            
+                            localStorage.setItem('orders', JSON.stringify(allOrders));
+                            
+                            alert('✅ Order picked up! Ab customer ke paas deliver karein.');
+                            refreshOrders();
+                        }
+                    }
+                } catch (error) {
+                    console.error('Pickup error:', error);
+                    alert('❌ Error: ' + error.message);
+                }
+            }
+        }
+
+        function markDelivered(orderId) {
+            if (confirm('Order deliver ho gaya hai?')) {
+                try {
+                    const savedOrders = localStorage.getItem('orders');
+                    if (savedOrders) {
+                        let allOrders = JSON.parse(savedOrders);
+                        const orderIndex = allOrders.findIndex(o => o.id === orderId);
+                        
+                        if (orderIndex !== -1) {
+                            allOrders[orderIndex].status = 'delivered';
+                            allOrders[orderIndex].delivered_at = new Date().toISOString();
+                            
+                            localStorage.setItem('orders', JSON.stringify(allOrders));
+                            
+                            alert('🎉 Order delivered successfully!\n\n💰 Delivery fee: ₹' + (allOrders[orderIndex].delivery_fee || 30));
+                            refreshOrders();
+                            loadStats();
+                        }
+                    }
+                } catch (error) {
+                    console.error('Delivery error:', error);
+                    alert('❌ Error: ' + error.message);
+                }
+            }
+        }
+
+        function callCustomer(phone) {
+            if (phone) {
+                window.location.href = `tel:${sanitizeInput(phone)}`;
+            }
+        }
+
+        function navigateToCustomer(address) {
+            if (address) {
+                const encoded = encodeURIComponent(address);
+                window.open(`https://www.google.com/maps/dir/?api=1&destination=${encoded}`, '_blank');
+            }
+        }
+
+        // ============================================
+        // UTILITIES
+        // ============================================
+        function formatOrderItems(items) {
+            if (!items || items.length === 0) return 'N/A';
+            return items.map(item => `${item.quantity}x ${item.name}`).join(', ');
+        }
+
+        function formatTime(dateString) {
+            if (!dateString) return 'N/A';
+            const date = new Date(dateString);
+            return date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function sanitizeInput(input) {
+            if (typeof input !== 'string') return input;
+            return input.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '').trim();
+        }
+
+        function isValidEmail(email) {
+            return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+        }
+
+        function isValidPhone(phone) {
+            return /^[0-9]{10}$/.test(phone);
+        }
+
+        function isValidOTP(otp) {
+            return /^\d{6}$/.test(otp);
+        }
+    </script>
+</body>
+</html>
